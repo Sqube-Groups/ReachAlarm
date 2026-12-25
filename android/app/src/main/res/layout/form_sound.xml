@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:paddingHorizontal="24dp">
+<TextView
+    
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:text="@string/ring_sound"
+    android:textColor="@color/text_dim"
+    android:textSize="14sp" />
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/tone"
+    style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:gravity="start|center_vertical"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:text="@string/sound_default"  />
+<LinearLayout android:layout_width="match_parent" android:gravity="center_vertical" android:orientation="horizontal"
+    android:layout_height="48dp">
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/song"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="-12dp"
+        android:text="@string/pick_song" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/test"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:text="@string/test" />
+</LinearLayout>
+<TextView
+    
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:text="@string/vibration"
+    android:textColor="@color/text_dim"
+    android:textSize="14sp" />
+<com.google.android.material.chip.ChipGroup
+    android:id="@+id/vibrations" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true" app:chipSpacingVertical="0dp" />
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>

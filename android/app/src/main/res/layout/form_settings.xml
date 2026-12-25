@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+    
+<TextView
+    android:id="@+id/volume_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/text"
+    android:textSize="16sp"
+     />
+    <com.google.android.material.slider.Slider
+        android:id="@+id/volume"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/volume_label"
+        android:stepSize="10"
+        android:valueFrom="10"
+        android:valueTo="100"
+        app:labelBehavior="gone"
+        app:tickVisible="false" />
+    
+<TextView
+    
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:text="@string/voice_language"
+    android:textColor="@color/text_dim"
+    android:textSize="14sp" />
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/language"
+    style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:gravity="start|center_vertical"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:text="@string/language_phone"  />
+    
+<TextView
+    android:id="@+id/credits"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:textColor="@color/text_dim"
+    android:textSize="13sp"
+    android:layout_marginTop="16dp" android:text="@string/credits" />
+</LinearLayout>

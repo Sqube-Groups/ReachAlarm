@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#A9B8FF</color>
+    <color name="on_accent">#12205E</color>
+    <color name="surface">#262B3D</color>
+    <color name="surface_dim">#353B52</color>
+    <color name="text">#E8EAF4</color>
+    <color name="text_dim">#B0B6CC</color>
+    <color name="danger">#FF9C8F</color>
+    <color name="danger_dim">#4E2B27</color>
+    <color name="selected">#3B4677</color>
+</resources>

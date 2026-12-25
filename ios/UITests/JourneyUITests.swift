@@ -1,0 +1,94 @@
+import CoreLocation
+import XCTest
+
+/// A real journey on a simulated iPhone, around Cubbon Park, Bengaluru.
+final class JourneyUITests: XCTestCase {
+    private let lat = 12.9763, lng = 77.5929
+    private let app = XCUIApplication()
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launchArguments = ["-fresh"]
+    }
+
+    private func at(_ metresSouth: Double, speed: Double = 0) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: .init(latitude: lat - metresSouth / 111195, longitude: lng), altitude: 900, horizontalAccuracy: 6,
+            verticalAccuracy: 6, course: 0, speed: speed, timestamp: Date()))
+    }
+
+    private func shot(_ name: String) {
+        let folder = URL(fileURLWithPath: "/tmp/reach-shots")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
+    }
+
+    /// Answers iPhone's own permission questions.
+    private func allow(_ labels: [String], wait: Double = 6) {
+        for l in labels {
+            let b = springboard.buttons[l]
+            if b.waitForExistence(timeout: wait) { b.tap(); return }
+        }
+    }
+
+    private func say(_ text: String) {
+        let field = app.textFields["search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(text + "\n")
+    }
+
+    func testTravelAlarmRingsInTheBackground() {
+        at(5000)
+        app.launch()
+        allow(["Allow While Using App"], wait: 20)
+        sleep(6)
+        shot("ios-travel")
+        say("Ring 3 km before Cubbon Park")
+        sleep(6)
+        shot("ios-voice")
+        let start = app.buttons["primary"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        allow(["Allow"])
+        XCTAssertTrue(app.staticTexts["left"].waitForExistence(timeout: 10), "journey didn't start")
+        let begin = Date()
+        func move(until end: Double) {
+            while Date().timeIntervalSince(begin) < end {
+                at(max(0, 5000 - Date().timeIntervalSince(begin) * 30), speed: 30)
+                usleep(900_000)
+            }
+        }
+        move(until: 28)
+        shot("ios-journey")
+        XCUIDevice.shared.press(.home) // the rest of the way with the app in the background
+        move(until: 130)
+        app.activate()
+        XCTAssertTrue(app.buttons["stop"].waitForExistence(timeout: 10), "it didn't ring")
+        shot("ios-ringing")
+        app.buttons["stop"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+    }
+
+    func testReminderFromASentence() {
+        at(3000)
+        app.launch()
+        allow(["Allow While Using App"], wait: 20)
+        sleep(4)
+        say("Remind me to buy flowers when I reach Cubbon Park")
+        sleep(6)
+        shot("ios-reminder-area")
+        app.buttons["primary"].tap()
+        let what = app.textFields["what"]
+        XCTAssertTrue(what.waitForExistence(timeout: 10))
+        XCTAssertEqual(what.value as? String, "Buy flowers")
+        shot("ios-reminder")
+        app.buttons["save"].tap()
+        allow(["Allow"])
+        allow(["Change to Always Allow"])
+        app.buttons["My alarms"].tap()
+        XCTAssertTrue(app.staticTexts["Buy flowers"].waitForExistence(timeout: 10))
+        shot("ios-alarms")
+    }
+}

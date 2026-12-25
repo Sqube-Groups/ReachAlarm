@@ -1,0 +1,50 @@
+name: ReachAlarm
+options:
+  bundleIdPrefix: com.reachalarm
+  deploymentTarget: {iOS: "17.0"}
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ReachAlarm:
+    type: application
+    platform: iOS
+    sources: [ReachAlarm]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.reachalarm.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: ReachAlarm/Info.plist
+      properties:
+        CFBundleDisplayName: Reach Alarm
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [location, audio]
+        NSLocationWhenInUseUsageDescription: Shows how far you are and rings before your stop.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Lets reminders notice a place while the app is closed.
+        NSMicrophoneUsageDescription: Lets you speak an alarm or a place.
+        NSSpeechRecognitionUsageDescription: Turns what you say into an alarm.
+        ITSAppUsesNonExemptEncryption: false
+  ReachAlarmTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, {path: ../shared/voice-cases.json, buildPhase: resources}]
+    dependencies: [{target: ReachAlarm}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES}}
+  ReachAlarmUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: ReachAlarm}]
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES}}
+schemes:
+  ReachAlarm:
+    build: {targets: {ReachAlarm: all, ReachAlarmTests: [test], ReachAlarmUITests: [test]}}
+    test: {targets: [ReachAlarmTests, ReachAlarmUITests]}

@@ -1,0 +1,30 @@
+{
+  "now": "2026-12-26T10:00",
+  "cases": [
+    {"say": "Wake me up 10 minutes before Majestic", "kind": "travel", "place": "Majestic", "minutes": 10},
+    {"say": "wake me up ten minutes before reaching Mysore Palace", "kind": "travel", "place": "Mysore Palace", "minutes": 10},
+    {"say": "alarm twenty five minutes before I reach Tumkur bus stand", "kind": "travel", "place": "Tumkur bus stand", "minutes": 25},
+    {"say": "Wake me half an hour before we arrive at Hubli", "kind": "travel", "place": "Hubli", "minutes": 30},
+    {"say": "please wake me up 2 km before Cubbon Park.", "kind": "travel", "place": "Cubbon Park", "metres": 2000},
+    {"say": "ring 500 meters before Indiranagar metro", "kind": "travel", "place": "Indiranagar metro", "metres": 500},
+    {"say": "alert me 1.5 km from Hebbal", "kind": "travel", "place": "Hebbal", "metres": 1500},
+    {"say": "wake me an hour before Chennai Central", "kind": "travel", "place": "Chennai Central", "minutes": 60},
+    {"say": "Wake me up at Majestic", "kind": "travel", "place": "Majestic"},
+    {"say": "wake me when I reach Whitefield", "kind": "travel", "place": "Whitefield"},
+    {"say": "Remind me to buy milk when I reach Indiranagar", "kind": "arrive", "place": "Indiranagar", "text": "Buy milk"},
+    {"say": "remind me to call Ravi when I leave the office", "kind": "leave", "place": "office", "text": "Call Ravi"},
+    {"say": "when I get to home remind me to water the plants", "kind": "arrive", "place": "home", "text": "Water the plants"},
+    {"say": "when I leave home, remind me to lock the door", "kind": "leave", "place": "home", "text": "Lock the door"},
+    {"say": "Remind me to collect the parcel at MG Road post office", "kind": "arrive", "place": "MG Road post office", "text": "Collect the parcel"},
+    {"say": "remind me to buy medicine near Apollo Pharmacy tomorrow", "kind": "arrive", "place": "Apollo Pharmacy", "text": "Buy medicine", "date": "2026-12-27"},
+    {"say": "remind me to pay the bill tomorrow at 6 pm", "kind": "time", "text": "Pay the bill", "date": "2026-12-27", "time": "18:00"},
+    {"say": "remind me at 9 am to call mom", "kind": "time", "text": "Call mom", "date": "2026-12-27", "time": "09:00"},
+    {"say": "remind me to join the meeting at 18:30", "kind": "time", "text": "Join the meeting", "date": "2026-12-26", "time": "18:30"},
+    {"say": "remind me to buy cake when I reach Koramangala on Monday after 5:30 p.m.", "kind": "arrive", "place": "Koramangala", "text": "Buy cake", "date": "2026-12-28", "time": "17:30"},
+    {"say": "remind me to renew the pass on 5th January at 10 am", "kind": "time", "text": "Renew the pass", "date": "2027-01-05", "time": "10:00"},
+    {"say": "Remind me to buy flowers", "kind": "arrive", "text": "Buy flowers"},
+    {"say": "Lalbagh", "kind": "search", "place": "Lalbagh"},
+    {"say": "Seven Hills Hospital", "kind": "search", "place": "Seven Hills Hospital"},
+    {"say": "go to Bangalore Palace", "kind": "search", "place": "Bangalore Palace"}
+  ]
+}
