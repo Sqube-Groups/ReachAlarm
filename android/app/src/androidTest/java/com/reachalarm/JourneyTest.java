@@ -285,7 +285,13 @@ public class JourneyTest {
     }
 
     private void assertAlarmPage() throws Exception {
-        boolean open = device.wait(Until.hasObject(By.res("com.reachalarm:id/ring_stop")), 10_000);
+        boolean open = false;
+        for (int i = 0; i < 10 && !open; i++) {
+            // The slow test phone's home screen sometimes hangs, and Android puts its question over our page.
+            UiObject2 hung = device.findObject(By.res("android:id/aerr_wait"));
+            if (hung != null) hung.click();
+            open = device.wait(Until.hasObject(By.res("com.reachalarm:id/ring_stop")), 1000);
+        }
         if (!open) {
             shot("no-alarm-page");
             android.util.Log.e("Ring", "Screen on: " + device.isScreenOn() + "\n" + shell("dumpsys activity activities")
