@@ -78,6 +78,14 @@ final class CoreTests: XCTestCase {
 
     func testStandingStillNeverRings() { XCTAssertEqual(drive(byTime(10), 5000) { _, _ in 0 }.0, .no) }
 
+    func testPlaceEdgeDoesNotFlicker() {
+        XCTAssertEqual(PlaceRule.inside(metres: 150, radius: 200, accuracy: 10, was: false), true)
+        XCTAssertEqual(PlaceRule.inside(metres: 215, radius: 200, accuracy: 10, was: true), true)
+        XCTAssertEqual(PlaceRule.inside(metres: 215, radius: 200, accuracy: 10, was: false), false)
+        XCTAssertEqual(PlaceRule.inside(metres: 260, radius: 200, accuracy: 10, was: true), false)
+        XCTAssertNil(PlaceRule.inside(metres: 150, radius: 200, accuracy: 1500, was: false))
+    }
+
     // MARK: Time zones and storage
 
     func testTimeIsReadOnTheClockAtThePlace() throws {

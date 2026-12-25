@@ -18,6 +18,8 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
     private var roadAsked = Date.distantPast
     private var safetySet = Date.distantPast
     private var watchdog: Timer?
+    /// Which reminder places we are in, by id. Kept on disk because iPhone may restart the app on the way.
+    private var inside = UserDefaults.standard.dictionary(forKey: "inside") as? [String: Bool] ?? [:]
     private static let safety = "safety"
     private static let maxPlaces = 20 // iPhone watches no more than this for one app
 
@@ -86,6 +88,7 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
     func locationManager(_ m: CLLocationManager, didUpdateLocations list: [CLLocation]) {
         for l in list where l.horizontalAccuracy >= 0 && abs(l.timestamp.timeIntervalSinceNow) < 30 {
             here = l
+            checkPlaces(l)
             guard let a = journey, let e = eta else { continue }
             lastFix = Date()
             lost = false
@@ -166,29 +169,56 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
         r.notifyOnEntry = true
         r.notifyOnExit = true
         manager.startMonitoring(for: r)
+        inside[a.id.uuidString] = nil
+        if let h = here { checkPlaces(h) }
+        watchBigMoves()
         return true
+    }
+
+    /// iPhone's own place watching can be minutes late or miss a place, so every position is checked here as well.
+    private func checkPlaces(_ l: CLLocation) {
+        guard abs(l.timestamp.timeIntervalSinceNow) < 30 else { return }
+        for a in store.alarms where a.on && (a.kind == .arrive || a.kind == .leave) {
+            let id = a.id.uuidString, was = inside[id]
+            guard let now = PlaceRule.inside(metres: Eta.metres(a.lat, a.lng, l.coordinate.latitude, l.coordinate.longitude),
+                                             radius: Double(a.radius), accuracy: l.horizontalAccuracy, was: was),
+                  now != was else { continue }
+            inside[id] = now
+            UserDefaults.standard.set(inside, forKey: "inside")
+            // The first look only tells where we are; ringing needs a real arrival or departure.
+            if was != nil { crossed(a.id.uuidString, entered: now) }
+        }
+    }
+
+    /// Wakes the app after every few hundred metres, even when closed. Uses mobile towers, so it costs little battery.
+    private func watchBigMoves() {
+        let needed = store.alarms.contains { $0.on && ($0.kind == .arrive || $0.kind == .leave) }
+        if needed { manager.startMonitoringSignificantLocationChanges() } else { manager.stopMonitoringSignificantLocationChanges() }
     }
 
     func disarm(_ a: Alarm) {
         center.removePendingNotificationRequests(withIdentifiers:
             (0..<3).flatMap { ["\(a.id)-\($0)", "snooze-\(a.id)-\($0)"] } + ["later-\(a.id)"])
-        for r in manager.monitoredRegions where r.identifier == a.id.uuidString { manager.stopMonitoring(for: r) }
+        stopRegion(a.id.uuidString)
+        inside[a.id.uuidString] = nil
     }
 
     private func armAll() {
         for a in store.alarms where a.kind != .travel && a.on {
             if !manager.monitoredRegions.contains(where: { $0.identifier == a.id.uuidString }) { arm(a) }
         }
+        watchBigMoves()
     }
 
-    func locationManager(_ m: CLLocationManager, didEnterRegion region: CLRegion) { crossed(region, entered: true) }
-    func locationManager(_ m: CLLocationManager, didExitRegion region: CLRegion) { crossed(region, entered: false) }
+    func locationManager(_ m: CLLocationManager, didEnterRegion region: CLRegion) { crossed(region.identifier, entered: true) }
+    func locationManager(_ m: CLLocationManager, didExitRegion region: CLRegion) { crossed(region.identifier, entered: false) }
 
-    private func crossed(_ region: CLRegion, entered: Bool) {
-        guard var a = store.alarms.first(where: { $0.id.uuidString == region.identifier }), a.on else {
-            manager.stopMonitoring(for: region)
+    private func crossed(_ id: String, entered: Bool) {
+        guard var a = store.alarms.first(where: { $0.id.uuidString == id }), a.on else {
+            stopRegion(id)
             return
         }
+        inside[id] = entered
         let later = "later-\(a.id)"
         if !entered { center.removePendingNotificationRequests(withIdentifiers: [later]) }
         guard a.kind == (entered ? .arrive : .leave), !a.isOver else { return }
@@ -205,10 +235,14 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
         a.lastRang = Date()
         if !a.repeats {
             a.on = false
-            manager.stopMonitoring(for: region)
+            stopRegion(id)
         }
         store.put(a)
         ringer.ring(a, message)
+    }
+
+    private func stopRegion(_ id: String) {
+        for r in manager.monitoredRegions where r.identifier == id { manager.stopMonitoring(for: r) }
     }
 
     // MARK: Notifications while the app is open, and taps on them
@@ -252,6 +286,17 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
             disarm(a)
         }
         store.put(a)
+    }
+}
+
+/// Inside, outside, or nil when the position is too vague to say. Leaving needs a margin, so that GPS wobble at the
+/// edge doesn't count as coming and going.
+enum PlaceRule {
+    static func inside(metres: Double, radius: Double, accuracy: Double, was: Bool?) -> Bool? {
+        guard accuracy >= 0, accuracy <= max(100, radius) else { return nil }
+        if metres <= radius { return true }
+        if was == true && metres <= radius + max(30, accuracy) { return true }
+        return false
     }
 }
 

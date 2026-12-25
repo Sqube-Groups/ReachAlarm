@@ -142,13 +142,15 @@ struct ReminderForm: View {
     }
 
     private func finish() {
+        let before = store.alarms
+        store.put(alarm)
         guard tracker.arm(alarm) else {
+            store.alarms = before
             problem = "iPhone can watch 20 places at a time. Switch another reminder off first."
             return
         }
         lastSound = alarm.sound
         lastVibration = alarm.vibration
-        store.put(alarm)
         store.remember(SavedPlace(name: alarm.place, lat: alarm.lat, lng: alarm.lng))
         saved()
         dismiss()
