@@ -199,7 +199,8 @@ public class JourneyTest {
         assertEquals("Buy flowers", device.findObject(By.res("com.reachalarm:id/what")).getText());
         SystemClock.sleep(1200);
         shot("reminder");
-        device.findObject(By.scrollable(true)).fling(androidx.test.uiautomator.Direction.DOWN);
+        UiObject2 page = device.findObject(By.scrollable(true)); // only on small screens
+        if (page != null) page.fling(androidx.test.uiautomator.Direction.DOWN);
         SystemClock.sleep(800);
         tap("save");
         SystemClock.sleep(2500);

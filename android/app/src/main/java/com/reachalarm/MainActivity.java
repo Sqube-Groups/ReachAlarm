@@ -72,7 +72,6 @@ import org.maplibre.android.camera.CameraPosition;
 import org.maplibre.android.camera.CameraUpdate;
 import org.maplibre.android.camera.CameraUpdateFactory;
 import org.maplibre.android.geometry.LatLng;
-import org.maplibre.android.geometry.LatLngBounds;
 import org.maplibre.android.maps.MapLibreMap;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.Style;
@@ -479,11 +478,20 @@ public class MainActivity extends AppCompatActivity {
             map.animateCamera(under(a.lat, a.lng, 15), 600);
             return;
         }
-        // New padding replaces the pin's, so set that to zero first.
-        map.moveCamera(CameraUpdateFactory.paddingTo(0, 0, 0, 0));
-        map.animateCamera(CameraUpdateFactory.newLatLngBounds(new LatLngBounds.Builder()
-                .include(new LatLng(a.lat, a.lng)).include(new LatLng(l.getLatitude(), l.getLongitude())).build(),
-                dp(56), padTop + dp(40), dp(80), padBottom + dp(40)), 700);
+        // Fit both points between the search bar and the panel. At zoom 0 the world is 512 dp wide.
+        float density = getResources().getDisplayMetrics().density;
+        double wide = Math.max(1, mapView.getWidth() / density - 160);
+        double tall = Math.max(1, (mapView.getHeight() - padTop - padBottom) / density - 72);
+        double dx = Math.abs(l.getLongitude() - a.lng) / 360, dy = Math.abs(mercator(l.getLatitude()) - mercator(a.lat));
+        double z = Math.log(Math.min(wide / 512 / Math.max(dx, 1e-9), tall / 512 / Math.max(dy, 1e-9))) / Math.log(2);
+        double middle = Math.toDegrees(2 * Math.atan(Math.exp(
+                Math.PI * (mercator(l.getLatitude()) + mercator(a.lat)))) - Math.PI / 2);
+        map.animateCamera(under(middle, (l.getLongitude() + a.lng) / 2, Math.max(1, Math.min(16, z))), 700);
+    }
+
+    /** Height on the map as a share of the world, 0 at the equator. */
+    private static double mercator(double latitude) {
+        return Math.log(Math.tan(Math.PI / 4 + Math.toRadians(latitude) / 2)) / (2 * Math.PI);
     }
 
     private void renderMap() {

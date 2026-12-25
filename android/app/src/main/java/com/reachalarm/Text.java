@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.util.Locale;
 
 /** Distances, times and one-line summaries in plain words. */
@@ -38,8 +37,7 @@ final class Text {
     }
 
     static String zone(ZoneId z) {
-        String city = z.getId().substring(z.getId().lastIndexOf('/') + 1).replace('_', ' ');
-        return city + ", " + z.getDisplayName(TextStyle.SHORT, Locale.getDefault());
+        return z.getId().substring(z.getId().lastIndexOf('/') + 1).replace('_', ' ');
     }
 
     static String live(Context c, Eta e) {

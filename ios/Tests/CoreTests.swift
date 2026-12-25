@@ -64,6 +64,14 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue((14...18).contains(m), "\(m) min before")
     }
 
+    func testTrainRunsStraighterThanTheRoad() {
+        let e = Eta(lat: lat, lng: lng, leadSeconds: 600, leadMetres: 0)
+        e.setRoad(fromLat: lat + 0.5, fromLng: lng, metres: 0.9 * deg)
+        let (r, m) = drive(e, 60_000) { _, _ in 22 }
+        XCTAssertEqual(r, .time)
+        XCTAssertTrue((9...11).contains(m), "\(m) min before")
+    }
+
     func testByDistance() {
         XCTAssertEqual(drive(Eta(lat: lat, lng: lng, leadSeconds: 0, leadMetres: 2000), 30_000) { _, _ in 20 }.0, .distance)
     }

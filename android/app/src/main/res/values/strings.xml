@@ -41,7 +41,7 @@
     <string name="info_inside">You are already within %1$s of this place.</string>
     <string name="info_radius_arrive">Rings when you come within %1$s of this place</string>
     <string name="info_radius_leave">Rings when you go more than %1$s from this place</string>
-    <string name="info_time">Rings by the clock at this place: %1$s</string>
+    <string name="info_time">Rings by the clock at this place: %1$s time</string>
     <string name="local_time">%1$s (%2$s time)</string>
     <string name="finding_you">Finding your location…</string>
     <string name="waiting_to_move">%1$s to go · starts counting when you move</string>
@@ -89,7 +89,7 @@
     <string name="from_clock">From %1$s</string>
     <string name="at_clock">At %1$s</string>
     <string name="choose_time">Choose a time</string>
-    <string name="zone_note">Clock time in %1$s</string>
+    <string name="zone_note">%1$s time</string>
     <string name="every_time">Every time</string>
     <string name="every_day">Every day</string>
     <string name="repeat_daily">Repeat every day</string>

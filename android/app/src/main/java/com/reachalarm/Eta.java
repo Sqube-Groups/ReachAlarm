@@ -17,8 +17,8 @@ final class Eta {
     final int leadSeconds, leadMetres;
 
     private static final class Sample {
-        final double t, odo;
-        Sample(double t, double odo) { this.t = t; this.odo = odo; }
+        final double t, odo, left;
+        Sample(double t, double odo, double left) { this.t = t; this.odo = odo; this.left = left; }
     }
 
     private final ArrayDeque<Sample> samples = new ArrayDeque<>();
@@ -27,6 +27,8 @@ final class Eta {
     private double nearest = Double.MAX_VALUE;
     /** Last speed while really moving: a train standing at a signal has not become infinitely slow. */
     private double cruise;
+    /** Last rate at which the straight line was shrinking. */
+    private double closing;
 
     /** Straight line and estimated road distance left, metres. */
     double straight = -1, road = -1;
@@ -67,14 +69,18 @@ final class Eta {
             }
         }
         lastT = t;
-        samples.addLast(new Sample(t, odo));
+        samples.addLast(new Sample(t, odo, d));
         while (samples.size() > 2 && t - second().t >= WINDOW) samples.removeFirst();
 
         straight = d;
         road = d * factor;
         speed = averageSpeed(t);
         if (speed >= 0.6) cruise = speed;
+        Sample first = samples.peekFirst();
+        if (speed >= 0.6 && t - first.t >= 60) closing = (first.left - d) / (t - first.t);
         eta = cruise > 0 ? road / cruise : -1;
+        // The road is the one for cars. A train often runs straighter, so believe the approach itself when it is faster.
+        if (eta >= 0 && closing > 0.6) eta = Math.min(eta, d / closing);
 
         nearest = Math.min(nearest, d);
         if (leadMetres > 0 && d <= leadMetres) return Ring.DISTANCE;

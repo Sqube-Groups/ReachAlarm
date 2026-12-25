@@ -12,7 +12,7 @@ final class Eta {
     /// One of these is zero.
     let leadSeconds: Double, leadMetres: Double
 
-    private var samples: [(t: Double, odo: Double)] = []
+    private var samples: [(t: Double, odo: Double, left: Double)] = []
     private var anchor: (Double, Double)?
     private var odo = 0.0
     private var lastT: Double?
@@ -20,6 +20,8 @@ final class Eta {
     private var nearest = Double.infinity
     /// Last speed while really moving: a train at a signal has not become infinitely slow.
     private var cruise = 0.0
+    /// Last rate at which the straight line was shrinking.
+    private var closing = 0.0
 
     private(set) var straight = -1.0
     private(set) var road = -1.0
@@ -56,14 +58,17 @@ final class Eta {
             anchor = (la, ln)
         }
         lastT = t
-        samples.append((t, odo))
+        samples.append((t, odo, d))
         while samples.count > 2 && t - samples[1].t >= window { samples.removeFirst() }
 
         straight = d
         road = d * factor
         speed = averageSpeed(t)
         if speed >= 0.6 { cruise = speed }
+        if speed >= 0.6, let first = samples.first, t - first.t >= 60 { closing = (first.left - d) / (t - first.t) }
         eta = cruise > 0 ? road / cruise : -1
+        // The road is the one for cars. A train often runs straighter, so believe the approach itself when it is faster.
+        if eta >= 0 && closing > 0.6 { eta = min(eta, d / closing) }
 
         nearest = min(nearest, d)
         if leadMetres > 0 && d <= leadMetres { return .distance }

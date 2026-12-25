@@ -76,6 +76,13 @@ public class EtaTest {
         minutesLeft(4, 7);
     }
 
+    @Test public void trainRunsStraighterThanTheRoad() { // the car road is nearly twice as long
+        Eta e = new Eta(LAT, LNG, 600, 0);
+        e.setRoad(LAT + 0.5, LNG, 0.9 * DEG);
+        assertEquals(Eta.Ring.TIME, drive(e, 60_000, (t, l) -> 22, 10, 0, 0));
+        minutesLeft(9.3, 11);
+    }
+
     @Test public void byDistance() {
         assertEquals(Eta.Ring.DISTANCE, drive(new Eta(LAT, LNG, 0, 2000), 30_000, (t, l) -> 20, 8, 0, 0));
         assertEquals(2000, leftAtRing, 150);
