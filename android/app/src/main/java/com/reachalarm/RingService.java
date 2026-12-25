@@ -36,7 +36,7 @@ public class RingService extends Service {
         missed();
         end();
     };
-    /** Now and then the phone ignores the first request to open the page; a dark screen means ask again. */
+    /** Extra safety: if the screen is still dark after two seconds, ask the phone again to open the page. */
     private final Runnable insist = new Runnable() {
         @Override public void run() {
             if (ringing == null || asked++ >= 3 || RingActivity.visible

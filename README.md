@@ -2,6 +2,28 @@
 
 Wakes you before your stop, and reminds you at places. For Android and iPhone. No ads, no account.
 
+## Download
+
+**[Download for Android](https://github.com/Sqube-Groups/ReachAlarm/raw/main/apk/ReachAlarm-1.0.apk)** (version 1.0, 25 MB, Android 8.0 or later)
+
+There is no iPhone download yet. Apple requires a developer account to share an app, so for now you build it yourself on a Mac (see below).
+
+After installing, allow location and notifications when asked. For reminders at places, choose **Allow all the time** for location. If your phone stops apps to save battery, set Reach Alarm to **Unrestricted**.
+
+## Screenshots
+
+**Android**
+
+| Choose a stop | On the way | Ringing | Reminder | My alarms |
+|---|---|---|---|---|
+| ![Map with a stop chosen in Cubbon Park](docs/android-travel.png) | ![Time and distance left on a journey](docs/android-journey.png) | ![Full-screen alarm with a Stop button](docs/android-ringing.png) | ![Form for a reminder to buy flowers](docs/android-reminder.png) | ![List of alarms](docs/android-alarms.png) |
+
+**iPhone**
+
+| Choose a stop | On the way | Ringing | Reminder | My alarms |
+|---|---|---|---|---|
+| ![Map with a stop chosen in Cubbon Park](docs/iphone-travel.png) | ![Time and distance left on a journey](docs/iphone-journey.png) | ![Full-screen alarm with a Stop button](docs/iphone-ringing.png) | ![Form for a reminder to buy flowers](docs/iphone-reminder.png) | ![List of alarms](docs/iphone-alarms.png) |
+
 ## What it does
 
 - **Travel alarm:** choose a stop and it rings 10 minutes, or 2 km, before you get there. The time comes from your real speed, stops and traffic included. If the location signal is lost, it still rings by estimate.
@@ -46,6 +68,17 @@ open ReachAlarm.xcodeproj
 ```
 
 Choose your team under Signing, then run it on your iPhone.
+
+### Tests
+
+Every push builds both apps and runs pretend journeys on a virtual Android phone and a simulated iPhone: ringing by time and by distance, with the screen off or the app in the background, and reminders on arrival. The Android tests also cover a lost signal and a restart.
+
+## Limits
+
+- iPhone apps can't use the phone's built-in ringtones, so the iPhone app has its own four and can add music files.
+- On iPhone, a reminder at a time rings for at most about 90 seconds unless you open it, and one phone can watch 20 places at once.
+- Full sentences by voice are understood in English. In other languages you can speak a place name.
+- Don't rely on it alone when missing a stop would be serious.
 
 ## Services
 
