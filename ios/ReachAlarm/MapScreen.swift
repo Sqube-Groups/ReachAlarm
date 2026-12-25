@@ -161,8 +161,11 @@ struct MapScreen: View {
         guard let h = tracker.here else { return go(.init(latitude: j.lat, longitude: j.lng), nil) }
         let a = h.coordinate, b = CLLocationCoordinate2D(latitude: j.lat, longitude: j.lng)
         withAnimation {
-            camera = .region(.init(center: .init(latitude: (a.latitude + b.latitude) / 2, longitude: (a.longitude + b.longitude) / 2),
-                                   span: .init(latitudeDelta: max(0.01, abs(a.latitude - b.latitude) * 1.8),
+            let tall = max(0.01, abs(a.latitude - b.latitude) * 2)
+            // A little north of the middle, so that neither end hides under the search bar.
+            camera = .region(.init(center: .init(latitude: (a.latitude + b.latitude) / 2 + tall * 0.1,
+                                                 longitude: (a.longitude + b.longitude) / 2),
+                                   span: .init(latitudeDelta: tall,
                                                longitudeDelta: max(0.01, abs(a.longitude - b.longitude) * 1.8))))
         }
     }

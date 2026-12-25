@@ -90,5 +90,13 @@ final class JourneyUITests: XCTestCase {
         app.buttons["My alarms"].tap()
         XCTAssertTrue(app.staticTexts["Buy flowers"].waitForExistence(timeout: 10))
         shot("ios-alarms")
+        app.buttons["Done"].tap()
+        let begin = Date() // walk in from 3 km away
+        while Date().timeIntervalSince(begin) < 90 && !app.buttons["stop"].exists {
+            at(max(0, 3000 - Date().timeIntervalSince(begin) * 60), speed: 60)
+            usleep(900_000)
+        }
+        XCTAssertTrue(app.buttons["stop"].exists, "the reminder didn't ring on arrival")
+        app.buttons["stop"].tap()
     }
 }
