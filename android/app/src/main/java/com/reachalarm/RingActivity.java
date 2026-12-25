@@ -15,6 +15,8 @@ import androidx.core.view.WindowInsetsCompat;
 
 /** Full-screen page over the lock screen while an alarm rings. Never shows ads. */
 public class RingActivity extends AppCompatActivity {
+    static boolean visible;
+
     private final Runnable finish = this::finish;
 
     @Override protected void onCreate(Bundle state) {
@@ -49,7 +51,13 @@ public class RingActivity extends AppCompatActivity {
 
     @Override protected void onStart() {
         super.onStart();
+        visible = true;
         show();
+    }
+
+    @Override protected void onStop() {
+        visible = false;
+        super.onStop();
     }
 
     private void show() {

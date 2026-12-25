@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: One Android journey test to run, for example a_ringsByTimeWithTheScreenOff
+        default: ""
 
 permissions:
   contents: read
@@ -15,6 +19,7 @@ concurrency:
 
 jobs:
   android-build:
+    if: ${{ !inputs.only }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults: {run: {working-directory: android}}
@@ -44,12 +49,13 @@ jobs:
           profile: pixel_7
           disable-animations: true
           working-directory: android
-          script: bash ../.github/journeys.sh
+          script: bash ../.github/journeys.sh "${{ inputs.only }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: android-screens, path: android/screens}
 
   ios:
+    if: ${{ !inputs.only }}
     runs-on: macos-15
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}

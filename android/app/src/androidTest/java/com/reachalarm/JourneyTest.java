@@ -91,7 +91,7 @@ public class JourneyTest {
         assertTrue("rang " + seconds + " s before", seconds > 100 && seconds < 190);
         assertRinging();
         assertNull("journey should be over", TripService.active);
-        assertTrue("alarm page is missing", device.wait(Until.hasObject(By.text("Cubbon Park")), 8000));
+        assertAlarmPage();
         shot("ringing");
         device.findObject(By.res("com.reachalarm:id/ring_stop")).click();
         waitFor("still ringing", () -> RingService.ringing == null && !alarmSound(), 5000);
@@ -165,6 +165,15 @@ public class JourneyTest {
         main(() -> new Receiver().onReceive(c, new Intent(Intent.ACTION_BOOT_COMPLETED)));
         waitFor("journey was forgotten", () -> TripService.active != null, 10_000);
         assertEquals(id[0], TripService.active.id);
+    }
+
+    @Test public void i_alarmPageOpensWithTheScreenOff() throws Exception {
+        int[] id = new int[1];
+        main(() -> id[0] = trip(5, 0));
+        device.sleep();
+        SystemClock.sleep(8000);
+        main(() -> RingService.ring(c, id[0], "About 5 min left"));
+        assertAlarmPage();
     }
 
     // ---- Screens ---------------------------------------------------------------------------------
@@ -273,6 +282,17 @@ public class JourneyTest {
         l.setTime(System.currentTimeMillis());
         l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
         Tasks.await(fused.setMockLocation(l), 10, TimeUnit.SECONDS);
+    }
+
+    private void assertAlarmPage() throws Exception {
+        boolean open = device.wait(Until.hasObject(By.res("com.reachalarm:id/ring_stop")), 10_000);
+        if (!open) {
+            shot("no-alarm-page");
+            android.util.Log.e("Ring", "Screen on: " + device.isScreenOn() + "\n" + shell("dumpsys activity activities")
+                    .lines().filter(l -> l.contains("Resumed") || l.contains("RingActivity")).limit(12)
+                    .collect(java.util.stream.Collectors.joining("\n")));
+        }
+        assertTrue("alarm page is missing", open);
     }
 
     private void assertRinging() {

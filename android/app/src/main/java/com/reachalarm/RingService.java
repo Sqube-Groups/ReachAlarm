@@ -36,6 +36,17 @@ public class RingService extends Service {
         missed();
         end();
     };
+    /** Now and then the phone ignores the first request to open the page; a dark screen means ask again. */
+    private final Runnable insist = new Runnable() {
+        @Override public void run() {
+            if (ringing == null || asked++ >= 3 || RingActivity.visible
+                    || getSystemService(PowerManager.class).isInteractive()) return;
+            Log.w("Ring", "Page didn't open, asking again");
+            getSystemService(NotificationManager.class).notify(NOTE, note());
+            handler.postDelayed(this, 2000);
+        }
+    };
+    private int asked;
     private Sounds sounds;
     private PowerManager.WakeLock awake;
 
@@ -89,6 +100,9 @@ public class RingService extends Service {
         sounds.start(a.sound, a.vibration);
         handler.removeCallbacks(giveUp);
         handler.postDelayed(giveUp, LONGEST);
+        asked = 0;
+        handler.removeCallbacks(insist);
+        handler.postDelayed(insist, 2000);
         return START_NOT_STICKY;
     }
 
@@ -132,6 +146,7 @@ public class RingService extends Service {
 
     private void end() {
         ringing = null;
+        handler.removeCallbacks(insist);
         handler.removeCallbacks(giveUp);
         sounds.stop();
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
@@ -140,6 +155,7 @@ public class RingService extends Service {
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(insist);
         handler.removeCallbacks(giveUp);
         sounds.stop();
         ringing = null;
