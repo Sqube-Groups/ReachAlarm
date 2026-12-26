@@ -9,17 +9,20 @@ on:
       only:
         description: One Android journey test to run, for example a_ringsByTimeWithTheScreenOff
         default: ""
+      mac:
+        description: Run only the iPhone tests, on this kind of Mac, for example macos-14 when macos-15 is busy
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.ref }}
+  group: ${{ github.ref }}${{ inputs.mac }}
   cancel-in-progress: true
 
 jobs:
   android-build:
-    if: ${{ !inputs.only }}
+    if: ${{ !inputs.only && !inputs.mac }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults: {run: {working-directory: android}}
@@ -30,6 +33,7 @@ jobs:
       - run: ./gradlew testReleaseUnitTest lintRelease assembleRelease --console=plain
 
   android-journeys:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -56,7 +60,7 @@ jobs:
 
   ios:
     if: ${{ !inputs.only }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 45
     defaults: {run: {working-directory: ios}}
     steps:
