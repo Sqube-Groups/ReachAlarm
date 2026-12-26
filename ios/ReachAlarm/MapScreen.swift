@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-/// Map under a pin: choose a place, choose how early, start. Reminders and voice use the same map.
+/// Map under a pin: plan and follow a journey, or choose the place of a reminder.
 struct MapScreen: View {
     static let minutes = [1, 2, 3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90, 120]
     static let metres = [300, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 15000, 20000,
@@ -9,8 +9,31 @@ struct MapScreen: View {
     static let radii = [100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000,
                         15000, 20000]
 
+    /// The reminder that needs a place; nil for a journey.
+    var picking: Alarm?
+    /// A saved journey to open.
+    var trip: Alarm?
+    var heard: Voice?
+    var find = ""
+    var placed: (Alarm) -> Void = { _ in }
+    /// Takes sentences that aren't about a journey.
+    var handOver: (String) -> Void = { _ in }
+
+    init(trip: Alarm?, heard: Voice?, handOver: @escaping (String) -> Void) {
+        self.trip = trip
+        self.heard = heard
+        self.handOver = handOver
+    }
+
+    init(picking: Alarm, find: String, placed: @escaping (Alarm) -> Void) {
+        self.picking = picking
+        self.find = find
+        self.placed = placed
+        _radius = State(initialValue: picking.radius)
+    }
+
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: Store
-    @EnvironmentObject var ringer: Ringer
     @EnvironmentObject var tracker: Tracker
     @StateObject private var speech = Speech()
     @StateObject private var finder = Finder()
@@ -20,8 +43,7 @@ struct MapScreen: View {
     @State private var point = CLLocationCoordinate2D(latitude: 12.9763, longitude: 77.5929)
     @State private var known: SavedPlace?
     @State private var moving = false
-    @State private var remind = false
-    @State private var kind = Alarm.Kind.arrive
+    @State private var opened = false
     @AppStorage("byDistance") private var byDistance = false
     @AppStorage("minutes") private var minutes = 10
     @AppStorage("metres") private var metres = 2000
@@ -29,17 +51,16 @@ struct MapScreen: View {
     @AppStorage("vibration") private var vibration = Vibration.strong
     @AppStorage("satellite") private var satellite = false
     @State private var radius = 200
-    @State private var draft: Alarm?
-    @State private var heardDraft: Alarm?
     @State private var query = ""
     @FocusState private var searching: Bool
-    @State private var showAlarms = false
     @State private var showSound = false
     @State private var naming = false
     @State private var newName = ""
     @State private var note: String?
     @State private var centred = false
 
+    private var remind: Bool { picking != nil }
+    private var kind: Alarm.Kind { picking?.kind ?? .travel }
     private var following: Bool { tracker.journey != nil && !remind }
     private var name: String { known?.name ?? finder.name ?? "Selected point" }
     private var saved: SavedPlace? { store.places.first { Eta.metres($0.lat, $0.lng, point.latitude, point.longitude) < 12 } }
@@ -52,8 +73,6 @@ struct MapScreen: View {
         .overlay(alignment: .top) { searchBar }
         .ignoresSafeArea(.keyboard)
         .background(Color(.systemBackground))
-        .sheet(isPresented: $showAlarms) { AlarmList(edit: edit, begin: begin) }
-        .sheet(item: $draft) { ReminderForm(alarm: $0) { heardDraft = nil } }
         .sheet(isPresented: $showSound) {
             NavigationStack {
                 Form { SoundPicker(sound: $sound, vibration: $vibration) }
@@ -61,7 +80,6 @@ struct MapScreen: View {
                     .toolbar { Button("Done") { showSound = false } }
             }
         }
-        .fullScreenCover(isPresented: .init(get: { ringer.ringing != nil }, set: { _ in })) { RingScreen() }
         .alert("Save place", isPresented: $naming) {
             TextField("Name", text: $newName)
             Button("Save") {
@@ -82,7 +100,30 @@ struct MapScreen: View {
         .onChange(of: tracker.journey) { _, j in if j != nil { showJourney() } }
         .onAppear {
             if tracker.access == .notDetermined { tracker.askLocation() }
+            open()
             look()
+        }
+    }
+
+    private func open() {
+        guard !opened else { return }
+        opened = true
+        if following {
+            centred = true
+            showJourney()
+        } else if let a = picking ?? trip, !a.place.isEmpty {
+            centred = true
+            if a.kind == .travel { lead(a) }
+            choose(SavedPlace(name: a.place, lat: a.lat, lng: a.lng))
+        } else if let heard {
+            centred = true
+            take(heard)
+        } else if !find.isEmpty {
+            centred = true
+            locate(find)
+        } else if let h = tracker.here {
+            centred = true
+            go(h.coordinate, nil)
         }
     }
 
@@ -93,12 +134,12 @@ struct MapScreen: View {
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
                 UserAnnotation()
                 if let j = tracker.journey, following {
-                    Marker(j.place, coordinate: .init(latitude: j.lat, longitude: j.lng)).tint(Color("AccentColor"))
+                    Marker(j.place, coordinate: .init(latitude: j.lat, longitude: j.lng)).tint(Look.ink)
                 }
                 if area > 0 {
                     MapCircle(center: following ? .init(latitude: tracker.journey!.lat, longitude: tracker.journey!.lng) : point,
                               radius: Double(area))
-                        .foregroundStyle(Color("AccentColor").opacity(0.15)).stroke(Color("AccentColor"), lineWidth: 2)
+                        .foregroundStyle(Look.board.opacity(0.28)).stroke(Color("AccentColor"), lineWidth: 2)
                 }
             }
             .mapStyle(satellite ? .hybrid : .standard)
@@ -116,7 +157,7 @@ struct MapScreen: View {
                 if !following { look() }
             }
             if !following {
-                Image(systemName: "mappin").font(.system(size: 44, weight: .semibold)).foregroundStyle(Color("AccentColor"))
+                Image(systemName: "mappin").font(.system(size: 44, weight: .bold)).foregroundStyle(Look.board, Look.ink)
                     .shadow(radius: 2, y: 1)
                     .offset(y: moving ? -32 : -22).animation(.spring(duration: 0.25), value: moving)
                     .allowsHitTesting(false).accessibilityHidden(true)
@@ -125,7 +166,6 @@ struct MapScreen: View {
         .overlay(alignment: .bottomTrailing) {
             VStack(spacing: 10) {
                 round(satellite ? "map" : "globe.asia.australia", "Map type") { satellite.toggle() }
-                round("alarm", "My alarms") { showAlarms = true }
                 round("location", "Go to my location") {
                     if following { showJourney() } else if let h = tracker.here { go(h.coordinate, nil) } else { askAccess() }
                 }
@@ -177,7 +217,8 @@ struct MapScreen: View {
     private var searchBar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Button { dismiss() } label: { Image(systemName: "chevron.left").fontWeight(.semibold).frame(width: 32, height: 44) }
+                    .accessibilityLabel("Back").accessibilityIdentifier("back")
                 TextField(speech.listening ? "Listening…" : "Search a place", text: $query)
                     .focused($searching).submitLabel(.search).autocorrectionDisabled().accessibilityIdentifier("search")
                     .onSubmit { understand(query) }
@@ -209,7 +250,7 @@ struct MapScreen: View {
             }
         }
         .foregroundStyle(.primary)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26)).shadow(radius: 3, y: 1)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).shadow(radius: 3, y: 1)
         .padding(.horizontal, 12).padding(.top, 6)
     }
 
@@ -260,25 +301,24 @@ struct MapScreen: View {
             return
         }
         closeSearch()
-        remind = v.kind != .travel
+        if remind { return v.place.isEmpty ? () : locate(v.place) }
+        guard v.kind == .travel else { return handOver(said) }
+        take(v)
+    }
+
+    /// Sets the page from a spoken journey.
+    private func take(_ v: Voice) {
         if v.kind == .travel {
             if v.minutes > 0 { minutes = nearest(Self.minutes, v.minutes); byDistance = false }
             if v.metres > 0 { metres = nearest(Self.metres, v.metres); byDistance = true }
-        } else {
-            var a = blank()
-            a.text = v.text
-            a.date = v.date
-            a.time = v.time
-            heardDraft = a
-            kind = v.kind == .leave ? .leave : v.kind == .time ? .time : .arrive
         }
-        guard !v.place.isEmpty else {
-            if v.kind == .time { openDraft() } else { note = "Choose the place on the map, then tap Next." }
-            return
-        }
-        if let p = store.places.first(where: { $0.name.caseInsensitiveCompare(v.place) == .orderedSame }) { return choose(p) }
-        finder.best(v.place, near: tracker.here?.coordinate ?? point) { p in
-            if let p { choose(p) } else { note = "Couldn't find “\(v.place)”. Choose the place on the map." }
+        if v.place.isEmpty { note = "Choose the place on the map." } else { locate(v.place) }
+    }
+
+    private func locate(_ place: String) {
+        if let p = store.places.first(where: { $0.name.caseInsensitiveCompare(place) == .orderedSame }) { return choose(p) }
+        finder.best(place, near: tracker.here?.coordinate ?? point) { p in
+            if let p { choose(p) } else { note = "Couldn't find “\(place)”. Choose the place on the map." }
         }
     }
 
@@ -291,11 +331,6 @@ struct MapScreen: View {
             if tracker.access == .denied || tracker.access == .restricted {
                 Button("Location is off. Tap to allow it in Settings.") { openSettings() }.font(.subheadline)
             }
-            Picker("Mode", selection: $remind) {
-                Text("Travel alarm").tag(false)
-                Text("Reminder").tag(true)
-            }
-            .pickerStyle(.segmented)
             if following { live } else { plan }
         }
         .padding(16)
@@ -316,7 +351,8 @@ struct MapScreen: View {
                 Text(e.ringIn < 0 ? "Rings \(Words.lead(j))" : "Rings in about \(Words.minutes(e.ringIn))")
                     .font(.subheadline.bold()).foregroundStyle(Color("AccentColor"))
             }
-            big("Stop this alarm", .red) { tracker.stopJourney() }
+            Button { tracker.stopJourney(); dismiss() } label: { Text("Stop this alarm").font(.headline).frame(maxWidth: .infinity, minHeight: 40) }
+                .buttonStyle(.bordered).tint(.red).accessibilityIdentifier("primary")
         }
     }
 
@@ -334,12 +370,6 @@ struct MapScreen: View {
                 .accessibilityLabel(saved == nil ? "Save place" : "Remove saved place")
         }
         if remind {
-            Picker("When", selection: $kind) {
-                Text("I arrive").tag(Alarm.Kind.arrive)
-                Text("I leave").tag(Alarm.Kind.leave)
-                Text("At a time").tag(Alarm.Kind.time)
-            }
-            .pickerStyle(.segmented)
             if kind != .time { steps("Within \(Words.distance(Double(radius)))", Self.radii, $radius) }
         } else {
             HStack {
@@ -355,7 +385,8 @@ struct MapScreen: View {
             else { steps("\(Words.minutes(Double(minutes) * 60)) before", Self.minutes, $minutes) }
         }
         Text(info).font(.footnote).foregroundStyle(tooClose && !remind ? .red : .secondary)
-        big(remind ? "Next" : "Start travel alarm", Color("AccentColor")) { remind ? openDraft() : startTravel() }
+        Button(remind ? "Use this place" : "Start travel alarm") { remind ? usePlace() : startTravel() }
+            .buttonStyle(MainButton()).accessibilityIdentifier("primary")
     }
 
     private func steps(_ label: String, _ list: [Int], _ value: Binding<Int>) -> some View {
@@ -365,11 +396,6 @@ struct MapScreen: View {
                                 set: { value.wrappedValue = list[Int($0.rounded())] }), in: 0...Double(list.count - 1), step: 1)
                 .accessibilityLabel(label)
         }
-    }
-
-    private func big(_ title: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) { Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 40) }
-            .buttonStyle(.borderedProminent).tint(color).foregroundStyle(Color(.systemBackground)).accessibilityIdentifier("primary")
     }
 
     private var straight: Double? {
@@ -432,29 +458,22 @@ struct MapScreen: View {
     }
 
     private func begin(_ a: Alarm) {
-        remind = false
         tracker.askNotifications { ok in
             tracker.start(a)
             if !ok { note = "Allow notifications in Settings, so the alarm can be shown on the lock screen." }
         }
     }
 
-    private func openDraft() {
-        var a = place(heardDraft ?? blank())
-        a.kind = kind
+    private func usePlace() {
+        var a = place(picking ?? blank())
         a.radius = radius
-        draft = a
+        placed(a)
+        dismiss()
     }
 
-    private func edit(_ a: Alarm) {
-        if a.kind == .travel {
-            remind = false
-            byDistance = a.metres > 0
-            if byDistance { metres = a.metres } else { minutes = a.minutes }
-            if tracker.journey == nil { choose(SavedPlace(name: a.place, lat: a.lat, lng: a.lng)) }
-        } else {
-            draft = a
-        }
+    private func lead(_ a: Alarm) {
+        byDistance = a.metres > 0
+        if byDistance { metres = a.metres } else { minutes = a.minutes }
     }
 }
 

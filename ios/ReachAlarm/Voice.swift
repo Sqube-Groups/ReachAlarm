@@ -13,12 +13,16 @@ struct Voice {
     /// "2026-12-27" and "18:00", as read on a clock at the place.
     var date: String?
     var time: String?
+    var every = Alarm.Every.once
+    /// Bit 0 is Monday, as in Alarm.
+    var days = 0
+    private var monthDay = 0
 
     private static let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
     private static let tens = ["twenty", "thirty", "forty", "fifty"]
     private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-    private static let days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    private static let dayList = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
     private static let go = "(?:i |we )?(?:am |are |'m )?(?:reach(?:ing)?|arriv(?:e|ing)(?: at| in)?|get(?:ting)? (?:to|near)"
         + "|com(?:e|ing) to|go(?:ing)? to|enter(?:ing)?|near(?:ing)?|close to|at|in)"
     private static let exit = "(?:i |we )?(?:am |are |'m )?(?:leav(?:e|ing)|exit(?:ing)?|go(?:ing)? out of|get(?:ting)? out of)"
@@ -32,7 +36,9 @@ struct Voice {
         s = numbers(swap(swap(s, "\\s+", " "), "[.!?]+$", ""))
         s = swap(s, "^(?:(?:hey|ok|okay|please|can you|could you)[, ]+)+", "")
         s = swap(s, ",? please$", "")
+        s = v.takeEvery(s)
         s = v.takeTime(s, now, calendar)
+        if v.every == .daily || v.every == .weekly { v.date = nil }
 
         if let m = find("(\\d+(?:\\.\\d+)?) ?(minutes?|mins?|hours?|hrs?|kilomet(?:er|re)s?|kms?|miles?|met(?:er|re)s?|m)"
             + " (?:before|away from|from|prior to|ahead of)(?: \(go))? (.+)$", s) {
@@ -57,7 +63,7 @@ struct Voice {
             } else if v.time != nil, let m = find("\(remind) (.+) (near) (.+)$", s) {
                 v.at(m[2], m[3], m[1])
             } else {
-                v.kind = v.time != nil ? .time : .arrive
+                v.kind = v.time != nil || v.every != .once ? .time : .arrive
                 v.text = task(find("\(remind) ?(.*)$", s)?[1] ?? "")
             }
             return v
@@ -79,6 +85,38 @@ struct Voice {
         text = Voice.task(what)
     }
 
+    /// Takes "every day", "every Monday and Friday", "every month on the 5th" out of the sentence.
+    private mutating func takeEvery(_ input: String) -> String {
+        var s = input
+        let on = "(?:(?:every|each|on) )", day = "(?:" + Voice.dayList.joined(separator: "|") + ")"
+        let list = "\(day)s?(?:(?:,? and |, ?| )\(day)s?)*"
+        if Voice.find("\\b(?:every|each) time\\b|\\bwhenever\\b", s) != nil {
+            every = .daily // each visit
+            s = Voice.swap(s, "\\b(?:every|each) time(?: when)?\\b", "when")
+        }
+        if let m = Voice.find("\\b(?:every ?day|daily|each day|every (?:morning|evening|night))\\b", s) {
+            every = .daily
+            s = Voice.cut(s, m[0])
+        } else if let m = Voice.find("\\b\(on)?(?:week ?days|(?<=every )week ?day|(?<=each )week ?day)\\b", s) {
+            every = .weekly
+            days = Alarm.weekdays
+            s = Voice.cut(s, m[0])
+        } else if let m = Voice.find("\\b\(on)?(?:week ?ends|(?<=every )week ?end)\\b", s) {
+            every = .weekly
+            days = Alarm.weekend
+            s = Voice.cut(s, m[0])
+        } else if let m = Voice.find("\\b(?:every|each) \(list)\\b", s) {
+            every = .weekly
+            for (i, name) in Voice.dayList.enumerated() where m[0].lowercased().contains(name) { days |= 1 << ((i + 6) % 7) }
+            s = Voice.cut(s, m[0])
+        } else if let m = Voice.find("\\b(?:every month|monthly|each month)(?: on (?:the )?(\\d{1,2})(?:st|nd|rd|th)?)?\\b", s) {
+            every = .monthly
+            monthDay = Int(m[1]) ?? 0
+            s = Voice.cut(s, m[0])
+        }
+        return s
+    }
+
     private mutating func takeTime(_ input: String, _ now: Date, _ cal: Calendar) -> String {
         var s = input
         if let m = Voice.find("\\b(?:at|after|from|by) (\\d{1,2})(?:[:.](\\d{2}))? ?(a\\.?m\\.?|p\\.?m\\.?)(?![a-z])", s)
@@ -94,7 +132,7 @@ struct Voice {
             }
         }
         func plus(_ days: Int) -> String { Voice.day(cal.date(byAdding: .day, value: days, to: now)!, cal) }
-        let dayNames = Voice.days.joined(separator: "|"), month = "(" + Voice.months.joined(separator: "|") + ")[a-z]*"
+        let dayNames = Voice.dayList.joined(separator: "|"), month = "(" + Voice.months.joined(separator: "|") + ")[a-z]*"
         if let m = Voice.find("\\bday after tomorrow\\b", s) {
             date = plus(2)
             s = Voice.cut(s, m[0])
@@ -105,7 +143,7 @@ struct Voice {
             date = plus(0)
             s = Voice.cut(s, m[0])
         } else if let m = Voice.find("\\b(?:on|next|this) (\(dayNames))\\b", s) {
-            let want = Voice.days.firstIndex(of: m[1].lowercased())! + 1
+            let want = Voice.dayList.firstIndex(of: m[1].lowercased())! + 1
             let ahead = (want - cal.component(.weekday, from: now) + 7) % 7
             date = plus(ahead == 0 ? 7 : ahead)
             s = Voice.cut(s, m[0])
@@ -113,6 +151,13 @@ struct Voice {
             if setDay(m[1], m[2], now, cal) { s = Voice.cut(s, m[0]) }
         } else if let m = Voice.find("\\bon \(month) (\\d{1,2})(?:st|nd|rd|th)?\\b", s) {
             if setDay(m[2], m[1], now, cal) { s = Voice.cut(s, m[0]) }
+        }
+        if every == .monthly, (1...31).contains(monthDay), date == nil {
+            // The first month long enough, so that "the 31st" stays the 31st.
+            for i in 0..<62 where Int(plus(i).suffix(2)) == monthDay {
+                date = plus(i)
+                break
+            }
         }
         if let t = time, date == nil {
             let c = cal.dateComponents([.hour, .minute], from: now)

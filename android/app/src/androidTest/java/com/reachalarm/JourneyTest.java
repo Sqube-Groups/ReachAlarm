@@ -46,6 +46,9 @@ import java.util.function.BooleanSupplier;
 public class JourneyTest {
     private static final double LAT = 12.9763, LNG = 77.5929, DEG = 111195;
 
+    /** The test build has its own name, so the real app and its alarms are left alone. */
+    private static final String APP = BuildConfig.APPLICATION_ID;
+
     private Context c;
     private UiDevice device;
     private FusedLocationProviderClient fused;
@@ -54,11 +57,11 @@ public class JourneyTest {
         c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         for (String p : new String[]{"ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"}) {
-            shell("pm grant com.reachalarm android.permission." + p);
+            shell("pm grant " + APP + " android.permission." + p);
         }
-        shell("pm grant com.reachalarm android.permission.ACCESS_BACKGROUND_LOCATION");
-        shell("appops set com.reachalarm android:mock_location allow");
-        shell("dumpsys deviceidle whitelist +com.reachalarm");
+        shell("pm grant " + APP + " android.permission.ACCESS_BACKGROUND_LOCATION");
+        shell("appops set " + APP + " android:mock_location allow");
+        shell("dumpsys deviceidle whitelist +" + APP);
         shell("settings put secure location_mode 3");
         device.wakeUp();
         shell("wm dismiss-keyguard");
@@ -68,7 +71,7 @@ public class JourneyTest {
             for (Alarm a : Alarm.all(c)) Reminders.disarm(c, a);
             TripService.stop(c);
             Place.prefs(c).edit().clear().putString("v_lat", "" + LAT).putString("v_lng", "" + LNG)
-                    .putFloat("v_zoom", 15).putBoolean("battery_asked", true).putInt("volume", 50).commit();
+                    .putFloat("v_zoom", 15).putBoolean("battery_asked", true).putInt("volume", 10).commit();
         });
     }
 
@@ -93,7 +96,7 @@ public class JourneyTest {
         assertNull("journey should be over", TripService.active);
         assertAlarmPage();
         shot("ringing");
-        device.findObject(By.res("com.reachalarm:id/ring_stop")).click();
+        device.findObject(id("ring_stop")).click();
         waitFor("still ringing", () -> RingService.ringing == null && !alarmSound(), 5000);
     }
 
@@ -180,46 +183,113 @@ public class JourneyTest {
 
     @Test public void h_screens() throws Exception {
         at(6000);
-        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        c.startActivity(open);
-        assertTrue(device.wait(Until.hasObject(By.res("com.reachalarm:id/start")), 20_000));
-        for (int i = 0; i < 12; i++) { at(6000); SystemClock.sleep(1000); }
+        open();
+        shot("home-empty");
+        tap("add");
+        tap("new_trip");
+        for (int i = 0; i < 8; i++) { at(6000); SystemClock.sleep(1000); }
         shot("travel");
 
         say("Wake me up 10 minutes before Cubbon Park metro station");
         for (int i = 0; i < 8; i++) { at(6000); SystemClock.sleep(1000); }
-        shot("voice-travel");
         closeResults();
         tap("start");
-        travel(6000, 12, 30);
+        travel(6000, 12, 20);
         assertTrue("should still be travelling or ringing", TripService.active != null || RingService.ringing != null);
         shot("journey");
         if (RingService.ringing != null) c.startService(new Intent(c, RingService.class).setAction(RingService.STOP));
-        else tap("stop");
-        SystemClock.sleep(1500);
+        else {
+            device.pressBack(); // the journey goes on behind the list
+            SystemClock.sleep(800);
+            assertNotNull(TripService.active);
+            shot("home-journey");
+            tap("hero");
+            tap("stop");
+        }
+        assertTrue("home is missing", device.wait(Until.hasObject(id("add")), 5000));
 
         say("Remind me to buy flowers when I reach Cubbon Park");
-        SystemClock.sleep(7000);
+        SystemClock.sleep(6000);
         closeResults();
-        SystemClock.sleep(2500);
+        SystemClock.sleep(2000);
         shot("reminder-area");
         tap("start");
-        assertTrue("form is missing", device.wait(Until.hasObject(By.res("com.reachalarm:id/what")), 5000));
-        assertEquals("Buy flowers", device.findObject(By.res("com.reachalarm:id/what")).getText());
-        SystemClock.sleep(1200);
-        shot("reminder");
-        UiObject2 page = device.findObject(By.scrollable(true)); // only on small screens
-        if (page != null) page.fling(androidx.test.uiautomator.Direction.DOWN);
-        SystemClock.sleep(800);
+        assertTrue("form is missing", device.wait(Until.hasObject(id("what")), 5000));
+        assertEquals("Buy flowers", device.findObject(id("what")).getText());
         tap("save");
-        SystemClock.sleep(2500);
-        assertEquals(1, Alarm.all(c).stream().filter(a -> a.kind == Alarm.ARRIVE && a.on).count());
-        tap("alarms");
         SystemClock.sleep(1500);
-        shot("alarms");
+        assertEquals(1, Alarm.all(c).stream().filter(a -> a.kind == Alarm.ARRIVE && a.on).count());
+    }
+
+    /** Several repeating reminders, made and changed by hand, all visible in the list. */
+    @Test public void j_repeatingReminders() {
+        open();
+        say("Remind me to drink water every day at 8 am");
+        tap("save");
+        SystemClock.sleep(1200);
+        say("Remind me to go to the gym every Monday and Friday at 6:30 am");
+        tap("save");
+        SystemClock.sleep(1200);
+        say("Remind me to pay rent every month on the 5th at 10 am");
+        tap("save");
+        SystemClock.sleep(1200);
+        say("Remind me to call the plumber tomorrow at 11 am");
+        tap("save");
+        SystemClock.sleep(1200);
+        assertEquals(4, Alarm.all(c).size());
+        assertEquals(3, Alarm.all(c).stream().filter(a -> a.repeats() && a.on).count());
+        String alarms = shell("dumpsys alarm");
+        assertTrue("nothing is scheduled", alarms.contains(Receiver.CLOCK));
+
+        tap("f_repeat");
+        SystemClock.sleep(600);
+        assertNull("a one-time reminder is in the repeating list", device.findObject(By.text("Call the plumber")));
+        assertNotNull(device.findObject(By.text("Drink water")));
+        assertNotNull(device.findObject(By.text("Mon, Fri")));
+        shot("repeating");
+
+        device.findObject(By.text("Drink water")).click();
+        tap("weekly");
+        SystemClock.sleep(500);
+        device.findObject(By.desc("Wednesday")).click(); // weekdays are chosen at first; take one out
+        SystemClock.sleep(500);
+        shot("form-days");
+        tap("save");
+        SystemClock.sleep(1200);
+        Alarm water = Alarm.all(c).stream().filter(a -> a.text.equals("Drink water")).findFirst().get();
+        assertEquals(Alarm.WEEKLY, water.every);
+        assertEquals(0b0011011, water.days);
+
+        tap("on"); // the first switch
+        SystemClock.sleep(800);
+        assertEquals(1, Alarm.all(c).stream().filter(a -> !a.on).count());
+    }
+
+    /** A daily reminder rings, stays on and is set for tomorrow. */
+    @Test public void k_dailyRingsAndCarriesOn() throws Exception {
+        Alarm a = reminder(Alarm.TIME);
+        LocalDateTime t = LocalDateTime.now(a.zone()).plusSeconds(62).withSecond(0).withNano(0);
+        a.every = Alarm.DAILY;
+        a.time = t.toLocalTime();
+        main(() -> { Alarm.put(c, a); Reminders.arm(c, a, false); });
+        waitFor("never rang", () -> RingService.ringing != null, 70_000);
+        assertRinging();
+        SystemClock.sleep(1000);
+        Alarm now = Alarm.get(c, a.id);
+        assertTrue("a daily reminder must stay on", now.on);
+        assertEquals(t.toLocalDate().plusDays(1), java.time.Instant.ofEpochMilli(now.nextTime(System.currentTimeMillis()))
+                .atZone(a.zone()).toLocalDate());
+        assertTrue("tomorrow isn't scheduled", shell("dumpsys alarm").contains(Receiver.CLOCK));
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------
+
+    private void open() {
+        c.startActivity(new Intent(c, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        assertTrue("home is missing", device.wait(Until.hasObject(id("add")), 20_000));
+        SystemClock.sleep(1500);
+    }
 
     private void say(String text) {
         c.startActivity(new Intent(c, MainActivity.class).setAction(Intent.ACTION_SEND).setType("text/plain")
@@ -229,13 +299,15 @@ public class JourneyTest {
 
     /** Several places may match; take the first. */
     private void closeResults() {
-        UiObject2 row = device.findObject(By.res("com.reachalarm:id/row_title"));
+        UiObject2 row = device.findObject(id("row_title"));
         if (row != null) row.click();
         SystemClock.sleep(1500);
     }
 
+    private static androidx.test.uiautomator.BySelector id(String id) { return By.res(APP + ":id/" + id); }
+
     private void tap(String id) {
-        UiObject2 o = device.wait(Until.findObject(By.res("com.reachalarm:id/" + id)), 5000);
+        UiObject2 o = device.wait(Until.findObject(id(id)), 5000);
         assertNotNull(id + " is missing", o);
         o.click();
     }
@@ -290,7 +362,7 @@ public class JourneyTest {
             // The slow test phone's home screen sometimes hangs, and Android puts its question over our page.
             UiObject2 hung = device.findObject(By.res("android:id/aerr_wait"));
             if (hung != null) hung.click();
-            open = device.wait(Until.hasObject(By.res("com.reachalarm:id/ring_stop")), 1000);
+            open = device.wait(Until.hasObject(id("ring_stop")), 1000);
         }
         if (!open) {
             shot("no-alarm-page");
@@ -323,8 +395,8 @@ public class JourneyTest {
     private static void main(Runnable r) { InstrumentationRegistry.getInstrumentation().runOnMainSync(r); }
 
     private void shot(String name) {
-        shell("mkdir -p /sdcard/Pictures/reach");
-        shell("screencap -p /sdcard/Pictures/reach/" + name + ".png");
+        shell("mkdir -p /data/local/tmp/reach");
+        shell("screencap -p /data/local/tmp/reach/" + name + ".png");
     }
 
     private static String shell(String command) {

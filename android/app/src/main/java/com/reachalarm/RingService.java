@@ -91,7 +91,7 @@ public class RingService extends Service {
         }
         Log.i("Ring", "Ringing " + a.id + ": " + message);
         a.lastRang = System.currentTimeMillis();
-        if (a.kind != Alarm.TRAVEL && !a.repeat) a.on = false;
+        if (a.kind != Alarm.TRAVEL && !a.repeats()) a.on = false;
         Alarm.put(this, a);
         if (awake == null) {
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "reach:ring");

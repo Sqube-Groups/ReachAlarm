@@ -25,6 +25,15 @@
     {"say": "Remind me to buy flowers", "kind": "arrive", "text": "Buy flowers"},
     {"say": "Lalbagh", "kind": "search", "place": "Lalbagh"},
     {"say": "Seven Hills Hospital", "kind": "search", "place": "Seven Hills Hospital"},
-    {"say": "go to Bangalore Palace", "kind": "search", "place": "Bangalore Palace"}
+    {"say": "go to Bangalore Palace", "kind": "search", "place": "Bangalore Palace"},
+    {"say": "remind me to drink water every day at 8 am", "kind": "time", "text": "Drink water", "time": "08:00", "every": "daily"},
+    {"say": "remind me every monday and friday at 6:30 pm to go to the gym", "kind": "time", "text": "Go to the gym", "time": "18:30", "every": "weekly", "days": 17},
+    {"say": "remind me to take the tablet on weekdays at 9 pm", "kind": "time", "text": "Take the tablet", "time": "21:00", "every": "weekly", "days": 31},
+    {"say": "remind me to call grandma every weekend at 11 am", "kind": "time", "text": "Call grandma", "time": "11:00", "every": "weekly", "days": 96},
+    {"say": "remind me to pay rent every month on the 5th at 10 am", "kind": "time", "text": "Pay rent", "date": "2027-01-05", "time": "10:00", "every": "monthly"},
+    {"say": "remind me to call home every sunday", "kind": "time", "text": "Call home", "every": "weekly", "days": 64},
+    {"say": "remind me to punch in every time I reach the office", "kind": "arrive", "place": "office", "text": "Punch in", "every": "daily"},
+    {"say": "whenever I leave home remind me to lock the door", "kind": "leave", "place": "home", "text": "Lock the door", "every": "daily"},
+    {"say": "remind me to submit the form on monday at 9 am", "kind": "time", "text": "Submit the form", "date": "2026-12-28", "time": "09:00"}
   ]
 }

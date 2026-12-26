@@ -3,6 +3,9 @@ import Foundation
 /// One travel alarm or reminder.
 struct Alarm: Codable, Identifiable, Equatable {
     enum Kind: String, Codable, CaseIterable { case travel, arrive, leave, time }
+    /// How often. For places daily means every visit, and monthly isn't offered.
+    enum Every: String, Codable, CaseIterable { case once, daily, weekly, monthly }
+    static let weekdays = 0b0011111, weekend = 0b1100000, allDays = 0b1111111
 
     var id = UUID()
     var kind = Kind.travel
@@ -19,14 +22,18 @@ struct Alarm: Codable, Identifiable, Equatable {
     var time: String?
     /// Time zone of the place.
     var zone = TimeZone.current.identifier
-    var repeats = false
+    var every = Every.once
+    /// Weekly: chosen days, bit 0 is Monday.
+    var days = 0
     var on = true
     var sound = Sounds.standard
     var vibration = Vibration.strong
     var lastRang: Date?
 
     var title: String { text.isEmpty ? place : text }
-    var timeZone: TimeZone { TimeZone(identifier: zone) ?? .current }
+    /// Without a place the phone's own clock counts, wherever it travels.
+    var timeZone: TimeZone { place.isEmpty ? .current : TimeZone(identifier: zone) ?? .current }
+    var repeats: Bool { every != .once }
 
     var calendar: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -49,8 +56,52 @@ struct Alarm: Codable, Identifiable, Equatable {
     var until: Date? { from.flatMap { calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0)) } }
 
     var isOver: Bool {
-        if kind == .time { return !repeats && (from ?? .distantPast) <= Date() }
+        if kind == .time { return next(after: Date()) == nil }
         return (until ?? .distantFuture) <= Date()
+    }
+
+    var clock: (hour: Int, minute: Int)? {
+        let t = (time ?? "").split(separator: ":").compactMap { Int($0) }
+        return t.count == 2 ? (t[0], t[1]) : nil
+    }
+
+    var monthDay: Int? { date.flatMap { Int($0.suffix(2)) } }
+
+    private func falls(on day: Date) -> Bool {
+        let c = calendar
+        switch every {
+        case .weekly: return days >> ((c.component(.weekday, from: day) + 5) % 7) & 1 == 1
+        case .monthly:
+            guard let want = monthDay, let long = c.range(of: .day, in: .month, for: day)?.count else { return false }
+            return c.component(.day, from: day) == min(want, long)
+        default: return true
+        }
+    }
+
+    /// Next ring of a reminder by the clock; nil when it is over.
+    func next(after now: Date) -> Date? {
+        guard kind == .time, let clock else { return nil }
+        if !repeats { return from.flatMap { $0 > now ? $0 : nil } }
+        let c = calendar
+        var day = c.startOfDay(for: now)
+        if let from, from > day { day = c.startOfDay(for: from) }
+        for _ in 0..<40 { // a month and a little covers every rule
+            if falls(on: day), let at = c.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: day), at > now { return at }
+            guard let tomorrow = c.date(byAdding: .day, value: 1, to: day) else { return nil }
+            day = tomorrow
+        }
+        return nil
+    }
+
+    /// Whether reaching or leaving the place at this moment should ring.
+    func counts(at now: Date) -> Bool {
+        if let from, now < from { return false }
+        if let until, now >= until { return false }
+        guard repeats else { return true }
+        guard falls(on: now) else { return false }
+        guard let clock else { return true }
+        let t = calendar.dateComponents([.hour, .minute], from: now)
+        return t.hour! * 60 + t.minute! >= clock.hour * 60 + clock.minute
     }
 
     mutating func set(day: Date?) {
@@ -66,6 +117,37 @@ struct Alarm: Codable, Identifiable, Equatable {
             let c = calendar.dateComponents([.hour, .minute], from: $0)
             return String(format: "%02d:%02d", c.hour!, c.minute!)
         }
+    }
+}
+
+extension Alarm {
+    private enum Old: String, CodingKey { case repeats }
+
+    /// Every value has a default, so that alarms saved by an older version are never lost.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
+        try read(.id, &id)
+        try read(.kind, &kind)
+        try read(.text, &text)
+        try read(.place, &place)
+        try read(.lat, &lat)
+        try read(.lng, &lng)
+        try read(.minutes, &minutes)
+        try read(.metres, &metres)
+        try read(.radius, &radius)
+        date = try c.decodeIfPresent(String.self, forKey: .date)
+        time = try c.decodeIfPresent(String.self, forKey: .time)
+        try read(.zone, &zone)
+        try read(.days, &days)
+        try read(.on, &on)
+        try read(.sound, &sound)
+        try read(.vibration, &vibration)
+        lastRang = try c.decodeIfPresent(Date.self, forKey: .lastRang)
+        // Version 1.0 had a yes/no.
+        let old = try decoder.container(keyedBy: Old.self).decodeIfPresent(Bool.self, forKey: .repeats) ?? false
+        every = try c.decodeIfPresent(Every.self, forKey: .every) ?? (old ? .daily : .once)
     }
 }
 

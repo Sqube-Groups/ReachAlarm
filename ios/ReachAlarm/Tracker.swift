@@ -145,20 +145,53 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
 
     // MARK: Reminders
 
+    private static let maxNotes = 21
+
+    /// The calendar rules that make a reminder ring. One notification rings for at most half a minute, so there are
+    /// up to three in a row; fewer when there are many days, because iPhone keeps only 64 per app.
+    static func rules(_ a: Alarm, now: Date = Date()) -> [(when: DateComponents, repeats: Bool)]? {
+        guard let clock = a.clock, let first = a.next(after: now) else { return nil }
+        let zone = a.place.isEmpty ? nil : a.timeZone // no zone: follows the phone
+        func pulses(_ n: Int, _ make: (inout DateComponents) -> Void) -> [DateComponents] {
+            (0..<n).compactMap { i in
+                if i == 2 && clock.minute == 59 { return nil }
+                var c = DateComponents(timeZone: zone, hour: clock.hour, minute: clock.minute + (i == 2 ? 1 : 0), second: i * 30 % 60)
+                make(&c)
+                return c
+            }
+        }
+        func day(_ d: Date) -> (inout DateComponents) -> Void {
+            let p = a.calendar.dateComponents([.year, .month, .day], from: d)
+            return { $0.year = p.year; $0.month = p.month; $0.day = p.day }
+        }
+        switch a.every {
+        case .once: return pulses(3, day(first)).map { ($0, false) }
+        case .daily: return pulses(3) { _ in }.map { ($0, true) }
+        case .weekly:
+            let chosen = (0..<7).filter { a.days >> $0 & 1 == 1 }
+            return chosen.flatMap { d in pulses(chosen.count <= 3 ? 2 : 1) { $0.weekday = (d + 1) % 7 + 1 } }.map { ($0, true) }
+        case .monthly:
+            guard let d = a.monthDay else { return nil }
+            if d <= 28 { return pulses(3) { $0.day = d }.map { ($0, true) } }
+            // Short months have no 31st: set the next year one by one. Renewed whenever the app starts.
+            var list: [(when: DateComponents, repeats: Bool)] = [], at: Date? = first
+            while let t = at, list.count < 12 {
+                list += pulses(1, day(t)).map { ($0, false) }
+                at = a.next(after: t)
+            }
+            return list
+        }
+    }
+
     /// False when iPhone can't watch another place.
     @discardableResult func arm(_ a: Alarm) -> Bool {
         disarm(a)
         guard a.on, !a.isOver else { return true }
         if a.kind == .time {
-            guard let parts = a.parts, a.time != nil else { return false }
-            var when = parts
-            if a.repeats { when = DateComponents(timeZone: a.timeZone, hour: parts.hour, minute: parts.minute) }
-            for i in 0..<3 { // one notification rings for at most half a minute
-                when.second = i * 30 % 60
-                if i == 2 { when.minute = ((parts.minute ?? 0) + 1) % 60 }
-                if i == 2 && parts.minute == 59 { continue }
-                center.add(UNNotificationRequest(identifier: "\(a.id)-\(i)", content: Ringer.content(a, a.place),
-                    trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: a.repeats)))
+            guard let rules = Tracker.rules(a) else { return false }
+            for (i, rule) in rules.prefix(Tracker.maxNotes).enumerated() {
+                center.add(UNNotificationRequest(identifier: "\(a.id)-\(i)", content: Ringer.content(a, Words.clockLine(a)),
+                    trigger: UNCalendarNotificationTrigger(dateMatching: rule.when, repeats: rule.repeats)))
             }
             return true
         }
@@ -198,9 +231,15 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
 
     func disarm(_ a: Alarm) {
         center.removePendingNotificationRequests(withIdentifiers:
-            (0..<3).flatMap { ["\(a.id)-\($0)", "snooze-\(a.id)-\($0)"] } + ["later-\(a.id)"])
+            (0..<Tracker.maxNotes).flatMap { ["\(a.id)-\($0)", "snooze-\(a.id)-\($0)"] } + ["later-\(a.id)"])
         stopRegion(a.id.uuidString)
         inside[a.id.uuidString] = nil
+    }
+
+    func delete(_ a: Alarm) {
+        if journey?.id == a.id { stopJourney() }
+        disarm(a)
+        store.alarms.removeAll { $0.id == a.id }
     }
 
     private func armAll() {
@@ -231,6 +270,7 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
             }
             return
         }
+        guard a.counts(at: Date()) else { return }
         if let last = a.lastRang, Date().timeIntervalSince(last) < 600 { return } // walking along the edge
         a.lastRang = Date()
         if !a.repeats {
@@ -325,18 +365,63 @@ enum Words {
         "\(z.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? z.identifier) time"
     }
 
-    static func summary(_ a: Alarm) -> String {
+    /// "Today", "Tomorrow" or the date.
+    static func day(_ d: Date, _ zone: TimeZone) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone
+        let away = c.dateComponents([.day], from: c.startOfDay(for: Date()), to: c.startOfDay(for: d)).day ?? 0
+        if away == 0 { return "Today" }
+        if away == 1 { return "Tomorrow" }
+        var f = Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated)
+        f.timeZone = zone
+        return d.formatted(f)
+    }
+
+    /// "in 2 h 10 min", "in 3 days"
+    static func until(_ d: Date) -> String {
+        let m = max(1, Int((d.timeIntervalSinceNow / 60).rounded(.up)))
+        if m >= 1440 {
+            let n = Int((Double(m) / 1440).rounded())
+            return n == 1 ? "in 1 day" : "in \(n) days"
+        }
+        return m >= 60 && m % 60 == 0 ? "in \(m / 60) h" : "in \(minutes(Double(m) * 60))"
+    }
+
+    /// How often; empty for once.
+    static func every(_ a: Alarm) -> String {
+        switch a.every {
+        case .once: return ""
+        case .daily: return a.kind == .time ? "Every day" : "Every time"
+        case .monthly: return "Day \(a.monthDay ?? 1) of every month"
+        case .weekly:
+            if a.days == Alarm.allDays { return "Every day" }
+            if a.days == Alarm.weekdays { return "Weekdays" }
+            if a.days == Alarm.weekend { return "Weekends" }
+            let names = Calendar.current.shortWeekdaySymbols // Sunday first
+            return (0..<7).filter { a.days >> $0 & 1 == 1 }.map { names[($0 + 1) % 7] }.joined(separator: ", ")
+        }
+    }
+
+    /// The set time on the clock at the place, with the zone named when it isn't the phone's own.
+    static func time(_ a: Alarm) -> String? {
+        a.clock.flatMap { a.calendar.date(bySettingHour: $0.hour, minute: $0.minute, second: 0, of: a.from ?? Date()) }
+            .map { clock($0, a.timeZone) }
+    }
+
+    /// Text of a clock reminder's notification. It is written days ahead, so it must not say "today".
+    static func clockLine(_ a: Alarm) -> String {
+        [time(a), a.repeats ? every(a) : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// When or where, without how often.
+    static func whereLine(_ a: Alarm) -> String {
         if a.kind == .travel { return lead(a) }
         var parts: [String] = []
+        if a.kind == .time { parts += [time(a)].compactMap { $0 } }
         if a.kind == .arrive { parts.append("Arrive at \(a.place)") }
         if a.kind == .leave { parts.append("Leave \(a.place)") }
-        if let from = a.from {
-            var f = Date.FormatStyle(date: .abbreviated, time: .omitted)
-            f.timeZone = a.timeZone
-            let day = a.kind == .time && a.repeats ? "Every day" : from.formatted(f)
-            parts.append(a.time == nil ? day : "\(day), \(a.kind == .time ? "" : "from ")\(clock(from, a.timeZone))")
-        }
-        if a.repeats && a.kind != .time { parts.append("Every time") }
+        if !a.repeats, let from = a.from { parts.append(day(from, a.timeZone)) }
+        if a.kind != .time, let t = time(a) { parts.append("after \(t)") }
         return parts.joined(separator: " · ")
     }
 }

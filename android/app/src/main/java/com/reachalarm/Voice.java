@@ -22,6 +22,8 @@ final class Voice {
     int minutes, metres;
     LocalDate date;
     LocalTime time;
+    /** How often, as in Alarm. */
+    int every, days;
 
     private static final String[] WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
             "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
@@ -42,7 +44,9 @@ final class Voice {
         String s = numbers(said.trim().replaceAll("\\s+", " ").replaceAll("[.!?]+$", ""));
         s = replace(s, "^(?:(?:hey|ok|okay|please|can you|could you)[, ]+)+", "");
         s = replace(s, ",? please$", "");
+        s = v.every(s);
         s = v.when(s, now);
+        if (v.every == Alarm.DAILY || v.every == Alarm.WEEKLY) v.date = null;
 
         Matcher m = find("(\\d+(?:\\.\\d+)?) ?(minutes?|mins?|hours?|hrs?|kilomet(?:er|re)s?|kms?|miles?|met(?:er|re)s?|m)"
                 + " (?:before|away from|from|prior to|ahead of)(?: " + GO + ")? (.+)$", s);
@@ -72,7 +76,7 @@ final class Voice {
                 v.at(m.group(2), m.group(3), m.group(1));
             } else {
                 m = find(REMIND + " ?(.*)$", s);
-                v.kind = v.time != null ? "time" : "arrive";
+                v.kind = v.time != null || v.every != Alarm.ONCE ? "time" : "arrive";
                 v.text = task(m == null ? "" : m.group(1));
             }
             return v;
@@ -93,6 +97,40 @@ final class Voice {
         place = place(where);
         text = task(what);
     }
+
+    /** Takes "every day", "every Monday and Friday", "every month on the 5th" out of the sentence. */
+    private String every(String s) {
+        Matcher m;
+        String on = "(?:(?:every|each|on) )", list = DAY + "s?(?:(?:,? and |, ?| )" + DAY + "s?)*";
+        if (find("\\b(?:every|each) time\\b|\\bwhenever\\b", s) != null) {
+            every = Alarm.DAILY; // each visit
+            s = replace(s, "\\b(?:every|each) time(?: when)?\\b", "when");
+        }
+        if ((m = find("\\b(?:every ?day|daily|each day|every (morning|evening|night))\\b", s)) != null) {
+            every = Alarm.DAILY;
+            s = cut(s, m);
+        } else if ((m = find("\\b" + on + "?(?:week ?days|(?<=every )week ?day|(?<=each )week ?day)\\b", s)) != null) {
+            every = Alarm.WEEKLY;
+            days = Alarm.WEEKDAYS;
+            s = cut(s, m);
+        } else if ((m = find("\\b" + on + "?(?:week ?ends|(?<=every )week ?end)\\b", s)) != null) {
+            every = Alarm.WEEKLY;
+            days = Alarm.WEEKEND;
+            s = cut(s, m);
+        } else if ((m = find("\\b(?:every|each) " + list + "\\b", s)) != null) {
+            every = Alarm.WEEKLY;
+            Matcher d = Pattern.compile(DAY, Pattern.CASE_INSENSITIVE).matcher(m.group());
+            while (d.find()) days |= 1 << (DayOfWeek.valueOf(d.group(1).toUpperCase(Locale.ROOT)).getValue() - 1);
+            s = cut(s, m);
+        } else if ((m = find("\\b(?:every month|monthly|each month)(?: on (?:the )?(\\d{1,2})(?:st|nd|rd|th)?)?\\b", s)) != null) {
+            every = Alarm.MONTHLY;
+            monthDay = m.group(1) == null ? 0 : Integer.parseInt(m.group(1));
+            s = cut(s, m);
+        }
+        return s;
+    }
+
+    private int monthDay;
 
     /** Takes the day and time out of the sentence. */
     private String when(String s, LocalDateTime now) {
@@ -127,6 +165,11 @@ final class Voice {
             if (day(m.group(1), m.group(2), now)) s = cut(s, m);
         } else if ((m = find("\\bon " + MONTH + " (\\d{1,2})(?:st|nd|rd|th)?\\b", s)) != null) {
             if (day(m.group(2), m.group(1), now)) s = cut(s, m);
+        }
+        if (every == Alarm.MONTHLY && monthDay >= 1 && monthDay <= 31 && date == null) {
+            date = now.toLocalDate();
+            // The first month long enough, so that "the 31st" stays the 31st.
+            while (date.getDayOfMonth() != monthDay) date = date.plusDays(1);
         }
         if (time != null && date == null) {
             date = now.toLocalDate();

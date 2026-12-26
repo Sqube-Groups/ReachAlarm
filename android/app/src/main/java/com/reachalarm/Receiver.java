@@ -30,8 +30,8 @@ public class Receiver extends BroadcastReceiver {
             case CLOCK: {
                 Alarm a = Alarm.get(c, id);
                 if (a == null || !a.on) return;
-                RingService.ring(c, id, a.place.isEmpty() ? "" : a.place);
-                if (a.repeat) Reminders.arm(c, a, false);
+                RingService.ring(c, id, Text.summary(c, a));
+                if (a.repeats()) Reminders.arm(c, a, false);
                 break;
             }
             case WINDOW: {
@@ -73,7 +73,7 @@ public class Receiver extends BroadcastReceiver {
         for (Geofence g : e.getTriggeringGeofences()) {
             Alarm a = Alarm.get(c, Integer.parseInt(g.getRequestId()));
             if (a == null || !a.on || a.kind != (entered ? Alarm.ARRIVE : Alarm.LEAVE)) continue;
-            if (now < a.from() || a.until() > 0 && now >= a.until() || now - a.lastRang < QUIET) continue;
+            if (!a.counts(now) || now - a.lastRang < QUIET) continue;
             RingService.ring(c, a.id, c.getString(entered ? R.string.ring_arrived : R.string.ring_left, a.place));
         }
     }

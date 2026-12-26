@@ -58,12 +58,8 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -95,18 +91,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Map under a pin: choose a place, choose how early, start. Reminders and voice use the same map. */
+/** The list of alarms, and the map behind it: for journeys, and for choosing the place of a reminder. */
 public class MainActivity extends AppCompatActivity {
     private static final String STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
     private static final String STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
     private static final String ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
     private static final String STYLE_SATELLITE = "{\"version\":8,\"sources\":{"
             + raster("sat", "World_Imagery", "Imagery © Esri, Maxar, Earthstar Geographics") + ","
-            + raster("roads", "Reference/World_Transportation", "© Esri") + ","
             + raster("names", "Reference/World_Boundaries_and_Places", "© Esri")
             + "},\"layers\":[{\"id\":\"sat\",\"type\":\"raster\",\"source\":\"sat\"},"
-            + "{\"id\":\"roads\",\"type\":\"raster\",\"source\":\"roads\",\"minzoom\":12,\"paint\":{\"raster-opacity\":0.75}},"
             + "{\"id\":\"names\",\"type\":\"raster\",\"source\":\"names\"}]}";
+
+    private static final String STYLE_TERRAIN = "{\"version\":8,\"sources\":{"
+            + raster("topo", "World_Topo_Map", "© Esri and contributors")
+            + "},\"layers\":[{\"id\":\"topo\",\"type\":\"raster\",\"source\":\"topo\"}]}";
 
     // Slider stops: fine steps for small values, coarse for large ones.
     static final int[] MINUTES = {1, 2, 3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90, 120};
@@ -135,10 +133,21 @@ public class MainActivity extends AppCompatActivity {
     private double lat = 12.9716, lng = 77.5946, zoom = 11;
     private String name;
     private Place known; // name already known, no need to look it up
-    private boolean remind, byDistance;
-    private int kind = Alarm.ARRIVE;
+    private boolean byDistance;
+    private ReminderForm picking; // waits for its place; null while planning a journey
     private int minutes = 10, metres = 2000, radius = 200;
-    private Alarm draft; // reminder being edited, or heard by voice, waiting for its place
+    private Home home;
+    private boolean mapWanted; // the map is in front
+    private View homeView;
+    private final SharedPreferences.OnSharedPreferenceChangeListener changed = (p, key) -> {
+        if ("alarms".equals(key)) home.render();
+    };
+    private final Runnable tick = new Runnable() { // "in 5 min" must not go stale
+        @Override public void run() {
+            home.render();
+            handler.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000);
+        }
+    };
 
     private Location me;
     private Runnable stopLocating;
@@ -224,6 +233,8 @@ public class MainActivity extends AppCompatActivity {
         clear = findViewById(R.id.clear);
         search = findViewById(R.id.search);
         results = findViewById(R.id.results);
+        homeView = findViewById(R.id.home);
+        home = new Home(this);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root), (v, insets) -> {
             Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -232,7 +243,8 @@ public class MainActivity extends AppCompatActivity {
             lp.leftMargin = b.left + dp(12);
             lp.rightMargin = b.right + dp(12);
             searchCard.setLayoutParams(lp);
-            bottom.setPadding(b.left + dp(12), 0, b.right + dp(12), b.bottom + dp(12));
+            findViewById(R.id.panel_box).setPadding(b.left + dp(20), dp(20), b.right + dp(20), b.bottom + dp(16));
+            homeView.setPadding(b.left, b.top, b.right, b.bottom);
             return insets;
         });
         View.OnLayoutChangeListener relayout = (v, l, t, r, b, ol, ot, or, ob) -> {
@@ -241,27 +253,22 @@ public class MainActivity extends AppCompatActivity {
         bottom.addOnLayoutChangeListener(relayout);
         findViewById(R.id.root).addOnLayoutChangeListener(relayout);
 
-        ((MaterialButtonToggleGroup) findViewById(R.id.mode)).addOnButtonCheckedListener((g, id, on) -> {
-            if (!on) return;
-            remind = id == R.id.mode_remind;
-            if (!remind) draft = null;
-            render();
-        });
-        ChipGroup lead = findViewById(R.id.lead_kind);
+        MaterialButtonToggleGroup lead = findViewById(R.id.lead_kind);
         lead.check(byDistance ? R.id.by_distance : R.id.by_time);
-        lead.setOnCheckedStateChangeListener((g, ids) -> {
-            byDistance = ids.contains(R.id.by_distance);
+        lead.addOnButtonCheckedListener((g, id, on) -> {
+            if (!on) return;
+            byDistance = id == R.id.by_distance;
             render();
         });
-        ((ChipGroup) findViewById(R.id.remind_kind)).setOnCheckedStateChangeListener((g, ids) -> {
-            kind = ids.contains(R.id.leave) ? Alarm.LEAVE : ids.contains(R.id.at_time) ? Alarm.TIME : Alarm.ARRIVE;
-            render();
+        findViewById(R.id.sound).setOnClickListener(v -> {
+            SharedPreferences p = Place.prefs(this);
+            showSound(p.getString("sound", null), p.getInt("vibration", Sounds.STRONG), (s, vibration) -> {});
         });
-        findViewById(R.id.sound).setOnClickListener(v -> showSound());
+        findViewById(R.id.back).setOnClickListener(v -> back());
         amount.addOnChangeListener((s, value, user) -> {
             if (!user) return;
             int i = Math.round(value);
-            if (remind) radius = RADII[i];
+            if (picking != null) radius = RADII[i];
             else if (byDistance) metres = METRES[i];
             else minutes = MINUTES[i];
             renderAmount();
@@ -269,16 +276,14 @@ public class MainActivity extends AppCompatActivity {
 
         start.setOnClickListener(v -> onPrimary());
         findViewById(R.id.stop).setOnClickListener(v -> {
-            TripService.stop(this);
-            overview = false;
-            render();
+            stopTrip();
+            showHome();
         });
         findViewById(R.id.locate).setOnClickListener(v -> {
-            if (TripService.active != null && !remind) showJourney();
+            if (following()) showJourney();
             else locate(true);
         });
         findViewById(R.id.layers).setOnClickListener(this::showLayers);
-        findViewById(R.id.alarms).setOnClickListener(v -> showAlarms());
         findViewById(R.id.mic).setOnClickListener(v -> listen());
         star.setOnClickListener(v -> toggleSaved());
         clear.setOnClickListener(v -> search.setText(""));
@@ -307,10 +312,111 @@ public class MainActivity extends AppCompatActivity {
         });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
-                if (search.hasFocus() || search.length() > 0) closeSearch();
-                else moveTaskToBack(true);
+                if (!mapWanted) moveTaskToBack(true);
+                else back();
             }
         });
+    }
+
+    // ---- Home and map ------------------------------------------------------------------------
+
+    private void back() {
+        if (search.hasFocus() || search.length() > 0) {
+            closeSearch();
+            return;
+        }
+        ReminderForm form = picking;
+        showHome();
+        if (form != null) form.show();
+    }
+
+    private void showHome() {
+        closeSearch();
+        picking = null;
+        mapWanted = false;
+        overview = false;
+        homeView.animate().cancel();
+        homeView.setVisibility(View.VISIBLE);
+        homeView.animate().alpha(1).translationX(0).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
+        statusBar();
+        home.render();
+    }
+
+    private void showMap() {
+        render();
+        homeView.animate().cancel();
+        homeView.animate().alpha(0).translationX(-dp(48)).setDuration(180).setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> homeView.setVisibility(View.GONE)).start();
+        statusBar();
+        handler.removeCallbacks(lookup);
+        handler.post(lookup);
+    }
+
+    /** Dark or light clock and battery icons, to suit what is behind them. */
+    private void statusBar() {
+        boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean light = mapWanted ? Place.prefs(this).getString("map", "standard").matches("standard|terrain") : !night;
+        WindowCompat.getInsetsController(getWindow(), mapView).setAppearanceLightStatusBars(light);
+    }
+
+    /** The journey page; with an alarm, set up as that one was. */
+    void openTrip(Alarm a) {
+        picking = null;
+        mapWanted = true;
+        if (a != null && TripService.active == null) {
+            byDistance = a.metres > 0;
+            if (byDistance) metres = a.metres;
+            else minutes = a.minutes;
+            leadButton();
+            goTo(new Place(a.place, "", a.lat, a.lng));
+        }
+        showMap();
+        if (following()) showJourney();
+    }
+
+    private void leadButton() {
+        ((MaterialButtonToggleGroup) findViewById(R.id.lead_kind)).check(byDistance ? R.id.by_distance : R.id.by_time);
+    }
+
+    void startTrip(Alarm a) {
+        ready(() -> {
+            openTrip(a);
+            begin(a);
+        });
+    }
+
+    void stopTrip() {
+        TripService.stop(this);
+        overview = false;
+        render();
+        home.render();
+    }
+
+    /** Lets the user choose the place of a reminder; the form comes back afterwards. */
+    void pick(ReminderForm form) {
+        picking = form;
+        mapWanted = true;
+        radius = form.a.radius;
+        overview = false;
+        if (!form.a.place.isEmpty()) goTo(new Place(form.a.place, "", form.a.lat, form.a.lng));
+        else if (map != null) map.moveCamera(under(lat, lng, zoom));
+        showMap();
+    }
+
+    void edit(Alarm a) {
+        if (a.kind == Alarm.TRAVEL) openTrip(a);
+        else new ReminderForm(this, a).show();
+    }
+
+    void askDelete(Alarm a, Runnable then) {
+        new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.delete_ask, a.title()))
+                .setPositiveButton(R.string.delete, (d, w) -> {
+                    if (TripService.active != null && TripService.active.id == a.id) TripService.stop(this);
+                    Reminders.disarm(this, a);
+                    Alarm.delete(this, a.id);
+                    then.run();
+                }).setNegativeButton(R.string.cancel, null).show();
     }
 
     // ---- Map -------------------------------------------------------------------------------
@@ -363,25 +469,27 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** A journey is on screen: the pin stays put on its destination. */
-    private boolean following() { return TripService.active != null && !remind; }
+    private boolean following() { return TripService.active != null && picking == null; }
 
     private void applyStyle() {
         String type = Place.prefs(this).getString("map", "standard");
         Style.Builder b = new Style.Builder();
         if (type.equals("satellite")) b.fromJson(STYLE_SATELLITE);
+        else if (type.equals("terrain")) b.fromJson(STYLE_TERRAIN);
         else b.fromUri(type.equals("dark") ? STYLE_DARK : STYLE_LIGHT);
         meSource = areaSource = endSource = null;
-        WindowCompat.getInsetsController(getWindow(), mapView).setAppearanceLightStatusBars(type.equals("standard"));
+        statusBar();
         map.setStyle(b, style -> {
-            int accent = getColor(R.color.launcher_bg);
+            int accent = getColor(R.color.launcher_bg), edge = type.matches("standard|terrain") ? 0xFF1A1B1D : accent;
+            Roadmap.improve(style, type);
             style.addSource(areaSource = new GeoJsonSource("area"));
             style.addSource(endSource = new GeoJsonSource("end"));
             style.addSource(meSource = new GeoJsonSource("me"));
             style.addLayer(new FillLayer("area", "area").withProperties(
-                    PropertyFactory.fillColor(accent), PropertyFactory.fillOpacity(0.14f)));
+                    PropertyFactory.fillColor(accent), PropertyFactory.fillOpacity(0.28f)));
             style.addLayer(new LineLayer("area-edge", "area").withProperties(
-                    PropertyFactory.lineColor(accent), PropertyFactory.lineWidth(2f)));
-            style.addLayer(dot("end", 9f, accent));
+                    PropertyFactory.lineColor(edge), PropertyFactory.lineWidth(2f)));
+            style.addLayer(dot("end", 9f, 0xFF1A1B1D));
             style.addLayer(dot("me", 7f, 0xFF1A73E8));
             renderMap();
         });
@@ -395,8 +503,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showLayers(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
-        String[] keys = {"standard", "satellite", "dark"};
-        int[] names = {R.string.map_standard, R.string.map_satellite, R.string.map_dark};
+        String[] keys = {"standard", "satellite", "terrain", "dark"};
+        int[] names = {R.string.map_standard, R.string.map_satellite, R.string.map_terrain, R.string.map_dark};
         String now = Place.prefs(this).getString("map", "standard");
         for (int i = 0; i < keys.length; i++) {
             menu.getMenu().add(1, i, i, names[i]).setCheckable(true).setChecked(keys[i].equals(now));
@@ -502,7 +610,7 @@ public class MainActivity extends AppCompatActivity {
         Alarm a = following() ? TripService.active : null;
         endSource.setGeoJson(a == null ? none() : FeatureCollection.fromFeature(
                 Feature.fromGeometry(Point.fromLngLat(a.lng, a.lat))));
-        double size = a != null ? a.metres : remind ? kind == Alarm.TIME ? 0 : radius : byDistance ? metres : 0;
+        double size = a != null ? a.metres : picking != null ? picking.a.kind == Alarm.TIME ? 0 : radius : byDistance ? metres : 0;
         areaSource.setGeoJson(size == 0 ? none() : FeatureCollection.fromFeature(Feature.fromGeometry(
                 a != null ? circle(a.lat, a.lng, size) : circle(lat, lng, size))));
     }
@@ -529,12 +637,14 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.stop).setVisibility(on ? View.VISIBLE : View.GONE);
         pin.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         pinShadow.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        findViewById(R.id.lead_kind).setVisibility(remind ? View.GONE : View.VISIBLE);
-        findViewById(R.id.remind_kind).setVisibility(remind ? View.VISIBLE : View.GONE);
-        findViewById(R.id.amount_row).setVisibility(remind && kind == Alarm.TIME ? View.GONE : View.VISIBLE);
-        start.setText(remind ? R.string.next : R.string.start);
-        amount.setValue(index(remind ? RADII : byDistance ? METRES : MINUTES, remind ? radius : byDistance ? metres : minutes));
+        boolean reminder = picking != null;
+        findViewById(R.id.lead_kind).setVisibility(reminder ? View.GONE : View.VISIBLE);
+        findViewById(R.id.sound).setVisibility(reminder ? View.GONE : View.VISIBLE);
+        findViewById(R.id.amount_row).setVisibility(reminder && picking.a.kind == Alarm.TIME ? View.GONE : View.VISIBLE);
+        start.setText(reminder ? R.string.use_place : R.string.start);
+        amount.setValue(index(reminder ? RADII : byDistance ? METRES : MINUTES, reminder ? radius : byDistance ? metres : minutes));
         renderSetup();
+        renderSound();
         renderPlace();
         renderAmount();
         if (on) renderLive();
@@ -554,7 +664,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void renderAmount() {
-        amountText.setText(remind ? getString(R.string.radius_text, Text.distance(this, radius))
+        amountText.setText(picking != null ? getString(R.string.radius_text, Text.distance(this, radius))
                 : getString(R.string.lead_before, byDistance ? Text.distance(this, metres) : Text.minutes(this, minutes * 60)));
         renderInfo();
         renderMap();
@@ -562,7 +672,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void renderInfo() {
         info.setTextColor(getColor(R.color.text_dim));
-        if (remind) {
+        if (picking != null) {
+            int kind = picking.a.kind;
             info.setText(kind == Alarm.TIME ? getString(R.string.info_time, Text.zone(Zones.at(lat, lng)))
                     : getString(kind == Alarm.ARRIVE ? R.string.info_radius_arrive : R.string.info_radius_leave,
                     Text.distance(this, radius)));
@@ -680,7 +791,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void locationOff() {
-        Snackbar.make(findViewById(R.id.root), R.string.location_off, Snackbar.LENGTH_LONG).setAnchorView(R.id.panel)
+        Snackbar.make(findViewById(R.id.root), R.string.location_off, Snackbar.LENGTH_LONG).setAnchorView(mapWanted ? R.id.panel : R.id.home_bar)
                 .setAction(R.string.settings, v -> startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)))
                 .show();
     }
@@ -795,7 +906,7 @@ public class MainActivity extends AppCompatActivity {
                 address.setText(line);
             });
         });
-        if (from == null || remind) return;
+        if (from == null || picking != null) return;
         net.execute(() -> {
             try {
                 Roads r = Roads.between(from.getLatitude(), from.getLongitude(), la, ln);
@@ -935,7 +1046,7 @@ public class MainActivity extends AppCompatActivity {
 
     // ---- Voice and sharing -----------------------------------------------------------------------
 
-    private void listen() {
+    void listen() {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_prompt));
@@ -953,6 +1064,7 @@ public class MainActivity extends AppCompatActivity {
         Voice v = Voice.parse(said, LocalDateTime.now());
         Log.i("Voice", "Understood as " + v.kind);
         if (v.kind.equals("search")) {
+            if (!mapWanted) openTrip(null);
             search.requestFocus();
             search.setText(v.place);
             search.setSelection(search.length());
@@ -961,31 +1073,35 @@ public class MainActivity extends AppCompatActivity {
         closeSearch();
         boolean travel = v.kind.equals("travel");
         if (travel) {
-            draft = null;
             if (v.minutes > 0) minutes = MINUTES[index(MINUTES, v.minutes)];
             if (v.metres > 0) metres = METRES[index(METRES, v.metres)];
             if (v.minutes > 0 || v.metres > 0) byDistance = v.metres > 0;
-            ((ChipGroup) findViewById(R.id.lead_kind)).check(byDistance ? R.id.by_distance : R.id.by_time);
+            leadButton();
+            openTrip(null);
         } else {
-            draft = newReminder();
-            draft.text = v.text;
-            draft.date = v.date;
-            draft.time = v.time;
-            kind = v.kind.equals("leave") ? Alarm.LEAVE : v.kind.equals("time") ? Alarm.TIME : Alarm.ARRIVE;
-            ((ChipGroup) findViewById(R.id.remind_kind)).check(kind == Alarm.LEAVE ? R.id.leave
-                    : kind == Alarm.TIME ? R.id.at_time : R.id.arrive);
+            Alarm a = blank(v.kind.equals("leave") ? Alarm.LEAVE : v.kind.equals("time") ? Alarm.TIME : Alarm.ARRIVE);
+            a.text = v.text;
+            a.date = v.date;
+            a.time = v.time;
+            a.every = v.every;
+            a.days = v.days;
+            ReminderForm form = new ReminderForm(this, a);
+            if (v.place.isEmpty()) {
+                form.show();
+                return;
+            }
+            for (Place p : saved) {
+                if (!p.name.equalsIgnoreCase(v.place)) continue;
+                form.placed(p.name, p.lat, p.lng, a.radius);
+                form.show();
+                return;
+            }
+            pick(form);
         }
-        ((MaterialButtonToggleGroup) findViewById(R.id.mode)).check(travel ? R.id.mode_travel : R.id.mode_remind);
-        render();
-        if (v.place.isEmpty()) {
-            if (v.kind.equals("time")) openDraft();
-            else message(R.string.heard_pick_place);
-            return;
-        }
+        if (v.place.isEmpty()) return;
         for (Place p : saved) {
             if (p.name.equalsIgnoreCase(v.place)) {
                 goTo(p);
-                if (!travel) openDraft();
                 return;
             }
         }
@@ -1011,6 +1127,7 @@ public class MainActivity extends AppCompatActivity {
         if (text == null) return;
         text = text.replace('\n', ' ').trim();
         if (text.contains("://")) {
+            if (!mapWanted) openTrip(null);
             search.requestFocus();
             search.setText(text);
         } else {
@@ -1028,8 +1145,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void onPrimary() {
         start.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-        if (remind) {
-            openDraft();
+        if (picking != null) {
+            ReminderForm form = picking;
+            form.placed(label(), lat, lng, radius);
+            Place.addRecent(this, new Place(label(), "", lat, lng));
+            showHome();
+            form.show();
             return;
         }
         ready(() -> {
@@ -1065,37 +1186,37 @@ public class MainActivity extends AppCompatActivity {
         askBattery();
     }
 
-    private Alarm newReminder() {
+    private Alarm blank(int kind) {
         Alarm a = new Alarm();
+        a.kind = kind;
         a.sound = Place.prefs(this).getString("sound", null);
         a.vibration = Place.prefs(this).getInt("vibration", Sounds.STRONG);
         return a;
     }
 
-    private void openDraft() {
-        Alarm a = draft == null ? newReminder() : draft;
-        a.kind = kind;
-        a.place = label();
-        a.lat = lat;
-        a.lng = lng;
-        a.radius = radius;
-        new ReminderForm(this, a);
-    }
+    void newReminder(int kind) { new ReminderForm(this, blank(kind)).show(); }
 
     void saveReminder(Alarm a, Runnable saved) {
-        ready(() -> {
+        Runnable save = () -> {
             if (a.kind != Alarm.TIME && !Reminders.allowed(this)) {
                 askBackground(() -> saveReminder(a, saved));
                 return;
             }
             Alarm.put(this, a);
             Reminders.arm(this, a, false);
-            Place.addRecent(this, new Place(a.place, "", a.lat, a.lng));
-            draft = null;
             saved.run();
             message(R.string.saved_ok);
             askBattery();
-        });
+        };
+        if (a.kind != Alarm.TIME) ready(save);
+        else if (canNotify()) save.run(); // a clock needs no location
+        else if (Build.VERSION.SDK_INT >= 33) {
+            afterPermission = () -> {
+                if (canNotify()) save.run();
+                else message(R.string.setup_notify_body);
+            };
+            permission.launch(new String[]{Manifest.permission.POST_NOTIFICATIONS});
+        } else message(R.string.setup_notify_body);
     }
 
     @android.annotation.TargetApi(29)
@@ -1112,98 +1233,27 @@ public class MainActivity extends AppCompatActivity {
                 }).setNegativeButton(R.string.cancel, null).show();
     }
 
-    private void showAlarms() {
-        BottomSheetDialog sheet = new BottomSheetDialog(this);
-        View v = getLayoutInflater().inflate(R.layout.sheet_alarms, null);
-        fillAlarms(sheet, v);
-        Ads.attach(v.findViewById(R.id.ad_slot));
-        v.findViewById(R.id.settings).setOnClickListener(x -> showSettings());
-        sheet.setContentView(v);
-        sheet.getBehavior().setSkipCollapsed(true);
-        sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
-        sheet.show();
-    }
-
-    private void fillAlarms(BottomSheetDialog sheet, View v) {
-        LinearLayout list = v.findViewById(R.id.list);
-        list.removeAllViews();
-        List<Alarm> all = Alarm.all(this);
-        v.findViewById(R.id.empty).setVisibility(all.isEmpty() ? View.VISIBLE : View.GONE);
-        for (Alarm a : all) {
-            View row = getLayoutInflater().inflate(R.layout.row_alarm, list, false);
-            ((TextView) row.findViewById(R.id.name)).setText(a.title());
-            ((TextView) row.findViewById(R.id.when)).setText(Text.summary(this, a));
-            boolean travel = a.kind == Alarm.TRAVEL;
-            MaterialSwitch on = row.findViewById(R.id.on);
-            MaterialButton go = row.findViewById(R.id.go);
-            on.setVisibility(travel ? View.GONE : View.VISIBLE);
-            go.setVisibility(travel ? View.VISIBLE : View.GONE);
-            boolean running = TripService.active != null && TripService.active.id == a.id;
-            go.setText(running ? R.string.stop : R.string.start_short);
-            go.setOnClickListener(x -> {
-                sheet.dismiss();
-                if (running) {
-                    TripService.stop(this);
-                    return;
-                }
-                ((MaterialButtonToggleGroup) findViewById(R.id.mode)).check(R.id.mode_travel);
-                ready(() -> begin(a));
-            });
-            on.setChecked(a.on);
-            on.setContentDescription(a.title());
-            on.setOnCheckedChangeListener((b, is) -> {
-                boolean over = is && (a.kind == Alarm.TIME ? a.nextTime(System.currentTimeMillis()) == 0
-                        : a.until() > 0 && a.until() <= System.currentTimeMillis());
-                if (over) { // needs a new day first
-                    b.setChecked(false);
-                    sheet.dismiss();
-                    new ReminderForm(this, a);
-                    return;
-                }
-                a.on = is;
-                Alarm.put(this, a);
-                Reminders.arm(this, a, false);
-            });
-            row.setOnClickListener(x -> {
-                sheet.dismiss();
-                if (!travel) {
-                    new ReminderForm(this, a);
-                    return;
-                }
-                byDistance = a.metres > 0;
-                if (byDistance) metres = a.metres;
-                else minutes = a.minutes;
-                ((ChipGroup) findViewById(R.id.lead_kind)).check(byDistance ? R.id.by_distance : R.id.by_time);
-                ((MaterialButtonToggleGroup) findViewById(R.id.mode)).check(R.id.mode_travel);
-                render();
-                if (!following()) goTo(new Place(a.place, "", a.lat, a.lng));
-            });
-            View delete = row.findViewById(R.id.delete);
-            delete.setContentDescription(getString(R.string.delete_ask, a.title()));
-            delete.setOnClickListener(x -> new MaterialAlertDialogBuilder(this)
-                    .setTitle(getString(R.string.delete_ask, a.title()))
-                    .setPositiveButton(R.string.delete, (d, w) -> {
-                        if (running) TripService.stop(this);
-                        Reminders.disarm(this, a);
-                        Alarm.delete(this, a.id);
-                        fillAlarms(sheet, v);
-                    }).setNegativeButton(R.string.cancel, null).show());
-            list.addView(row);
-        }
-    }
-
     // ---- Sound and settings --------------------------------------------------------------------
 
-    private void showSound() {
-        SharedPreferences prefs = Place.prefs(this);
+    interface SoundChosen { void run(String sound, int vibration); }
+
+    void showSound(String sound, int vibration, SoundChosen then) {
         View v = getLayoutInflater().inflate(R.layout.form_sound, null);
-        SoundForm f = new SoundForm(this, v, prefs.getString("sound", null), prefs.getInt("vibration", Sounds.STRONG));
+        SoundForm f = new SoundForm(this, v, sound, vibration);
         new MaterialAlertDialogBuilder(this).setTitle(R.string.sound_title).setView(v)
                 .setPositiveButton(R.string.done, null)
                 .setOnDismissListener(d -> {
                     f.stop();
                     f.remember();
+                    then.run(f.sound, f.vibration);
+                    renderSound();
                 }).show();
+    }
+
+    private void renderSound() {
+        SharedPreferences p = Place.prefs(this);
+        ((TextView) findViewById(R.id.sound)).setText(Sounds.line(this, p.getString("sound", null),
+                p.getInt("vibration", Sounds.STRONG)));
     }
 
     void pickTone(String now, Consumer<String> then) {
@@ -1227,7 +1277,7 @@ public class MainActivity extends AppCompatActivity {
         song.launch(new String[]{"audio/*"});
     }
 
-    private void showSettings() {
+    void showSettings() {
         SharedPreferences prefs = Place.prefs(this);
         View v = getLayoutInflater().inflate(R.layout.form_settings, null);
         TextView text = v.findViewById(R.id.volume_text), language = v.findViewById(R.id.language);
@@ -1259,20 +1309,25 @@ public class MainActivity extends AppCompatActivity {
     private void message(int text) { message(getString(text)); }
 
     private void message(String text) {
-        Snackbar.make(findViewById(R.id.root), text, Snackbar.LENGTH_LONG).setAnchorView(R.id.panel).show();
+        Snackbar.make(findViewById(R.id.root), text, Snackbar.LENGTH_LONG).setAnchorView(mapWanted ? R.id.panel : R.id.home_bar).show();
     }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     @Override protected void onStart() {
         super.onStart();
         mapView.onStart();
         TripService.watched = true;
         boolean[] was = {following()};
+        Place.prefs(this).registerOnSharedPreferenceChangeListener(changed);
+        handler.removeCallbacks(tick);
+        tick.run();
         TripService.onChange = () -> {
+            if (!mapWanted) home.renderHero(Alarm.all(this), System.currentTimeMillis());
             boolean on = following();
             if (on != was[0]) {
                 was[0] = on;
+                home.render();
                 overview = false;
                 render(); // the panel's new height moves the map
                 if (on) showJourney();
@@ -1299,6 +1354,8 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onStop() {
         TripService.watched = false;
+        Place.prefs(this).unregisterOnSharedPreferenceChangeListener(changed);
+        handler.removeCallbacks(tick);
         TripService.onChange = null;
         Reminders.onFailed = null;
         if (stopLocating != null) stopLocating.run();

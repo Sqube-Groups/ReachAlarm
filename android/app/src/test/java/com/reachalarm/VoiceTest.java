@@ -23,9 +23,11 @@ public class VoiceTest {
             JSONObject c = cases.getJSONObject(i);
             Voice v = Voice.parse(c.getString("say"), now);
             want.append(line(c.getString("say"), c.getString("kind"), c.optString("place"), c.optString("text"),
-                    c.optInt("minutes"), c.optInt("metres"), c.optString("date"), c.optString("time")));
+                    c.optInt("minutes"), c.optInt("metres"), c.optString("date"), c.optString("time"),
+                    java.util.List.of("", "daily", "weekly", "monthly").indexOf(c.optString("every")), c.optInt("days")));
             got.append(line(c.getString("say"), v.kind, v.place, v.text, v.minutes, v.metres,
-                    v.date == null ? "" : v.date.toString(), v.time == null ? "" : v.time.toString()));
+                    v.date == null ? "" : v.date.toString(), v.time == null ? "" : v.time.toString(),
+                    v.every, v.days));
         }
         assertEquals(want.toString(), got.toString());
     }

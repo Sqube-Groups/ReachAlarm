@@ -32,7 +32,13 @@ final class JourneyUITests: XCTestCase {
         }
     }
 
+    /// Sentences can be typed on the map as well as spoken.
     private func say(_ text: String) {
+        if !app.textFields["search"].exists {
+            XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 20), "home is missing")
+            app.buttons["add"].tap()
+            app.buttons["Wake me before my stop"].firstMatch.tap()
+        }
         let field = app.textFields["search"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
@@ -43,6 +49,10 @@ final class JourneyUITests: XCTestCase {
         at(5000)
         app.launch()
         allow(["Allow While Using App"], wait: 20)
+        sleep(2)
+        shot("ios-empty")
+        app.buttons["add"].tap()
+        app.buttons["Wake me before my stop"].firstMatch.tap()
         sleep(6)
         shot("ios-travel")
         say("Ring 3 km before Cubbon Park")
@@ -79,7 +89,7 @@ final class JourneyUITests: XCTestCase {
         say("Remind me to buy flowers when I reach Cubbon Park")
         sleep(6)
         shot("ios-reminder-area")
-        app.buttons["primary"].tap()
+        app.buttons["primary"].tap() // use this place
         let what = app.textFields["what"]
         XCTAssertTrue(what.waitForExistence(timeout: 10))
         XCTAssertEqual(what.value as? String, "Buy flowers")
@@ -87,10 +97,7 @@ final class JourneyUITests: XCTestCase {
         app.buttons["save"].tap()
         allow(["Allow"])
         allow(["Change to Always Allow"])
-        app.buttons["My alarms"].tap()
-        XCTAssertTrue(app.staticTexts["Buy flowers"].waitForExistence(timeout: 10))
-        shot("ios-alarms")
-        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Buy flowers'")).firstMatch.waitForExistence(timeout: 10))
         let begin = Date() // walk in from 3 km away
         while Date().timeIntervalSince(begin) < 90 && !app.buttons["stop"].exists {
             at(max(0, 3000 - Date().timeIntervalSince(begin) * 60), speed: 60)
@@ -98,5 +105,30 @@ final class JourneyUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["stop"].exists, "the reminder didn't ring on arrival")
         app.buttons["stop"].tap()
+    }
+
+    func testRepeatingRemindersAreAllInTheList() {
+        at(3000)
+        app.launch()
+        allow(["Allow While Using App"], wait: 20)
+        var first = true
+        for text in ["Remind me to drink water every day at 8 am", "Remind me to go to the gym every Monday and Friday at 6:30 am",
+                     "Remind me to pay rent every month on the 5th at 10 am", "Remind me to call the plumber tomorrow at 11 am"] {
+            say(text)
+            let save = app.buttons["save"]
+            XCTAssertTrue(save.waitForExistence(timeout: 10), text)
+            if text.contains("gym") { shot("ios-form") }
+            save.tap()
+            if first { allow(["Allow"]); first = false }
+            XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 10))
+            sleep(1)
+        }
+        app.buttons["filter-Repeating"].tap()
+        XCTAssertTrue(app.staticTexts["Mon, Fri"].waitForExistence(timeout: 5) || app.buttons.containing(NSPredicate(format: "label CONTAINS 'Mon, Fri'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Call the plumber'")).firstMatch.exists)
+        shot("ios-repeating")
+        app.buttons["filter-All"].tap()
+        sleep(1)
+        shot("ios-home")
     }
 }

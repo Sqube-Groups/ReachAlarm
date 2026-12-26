@@ -17,11 +17,11 @@ struct RingScreen: View {
                 Button { ringer.snooze() } label: {
                     Text("Ring again in \(Ringer.snoozeMinutes(r.alarm)) min").frame(maxWidth: .infinity, minHeight: 48)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bordered).tint(.primary)
                 Button { ringer.stop() } label: {
-                    Text("Stop").font(.title.bold()).frame(maxWidth: .infinity, minHeight: 76)
+                    Text("Stop").font(.title.bold()).frame(minHeight: 88)
                 }
-                .buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground)).accessibilityIdentifier("stop")
+                .buttonStyle(MainButton()).accessibilityIdentifier("stop")
             }
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(.systemBackground))
@@ -67,68 +67,156 @@ struct ReminderForm: View {
     @AppStorage("sound") private var lastSound = Sounds.standard
     @AppStorage("vibration") private var lastVibration = Vibration.strong
     @State var alarm: Alarm
-    var saved: () -> Void = {}
+    /// A place that was spoken and still has to be found on the map.
+    var find = ""
+    @State private var choosingPlace = false
+    @State private var asked = false
+    @State private var deleting = false
     @State private var problem: String?
 
-    private var when: Date { alarm.from ?? Date().addingTimeInterval(3600) }
+    private var clock: Bool { alarm.kind == .time }
+    private var old: Bool { store.alarms.contains { $0.id == alarm.id } }
+    /// The set time today, for the picker.
+    private var time: Date {
+        let c = alarm.clock ?? (9, 0)
+        return alarm.calendar.date(bySettingHour: c.hour, minute: c.minute, second: 0, of: Date()) ?? Date()
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("What to remind you", text: $alarm.text).accessibilityIdentifier("what")
-                } footer: {
-                    Text(alarm.kind == .arrive ? "When you arrive at \(alarm.place)"
-                         : alarm.kind == .leave ? "When you leave \(alarm.place)" : alarm.place)
+                    Picker("When", selection: $alarm.kind) {
+                        Text("At a time").tag(Alarm.Kind.time)
+                        Text("I arrive").tag(Alarm.Kind.arrive)
+                        Text("I leave").tag(Alarm.Kind.leave)
+                    }
+                    .pickerStyle(.segmented)
+                    if !clock {
+                        Button { choosingPlace = true } label: {
+                            Label(alarm.place.isEmpty ? "Choose the place" : "\(alarm.place) · within \(Words.distance(Double(alarm.radius)))",
+                                  systemImage: "mappin.and.ellipse")
+                        }
+                        .accessibilityIdentifier("place-row")
+                    }
                 }
                 Section {
-                    if alarm.kind != .time {
-                        Toggle("Only on one day", isOn: .init(get: { alarm.date != nil }, set: {
-                            alarm.set(day: $0 ? Date() : nil)
-                            if $0 { alarm.repeats = false }
-                        }))
+                    Picker("Repeat", selection: $alarm.every) {
+                        Text("Once").tag(Alarm.Every.once)
+                        Text(clock ? "Daily" : "Every time").tag(Alarm.Every.daily)
+                        Text("Days").tag(Alarm.Every.weekly)
+                        if clock { Text("Monthly").tag(Alarm.Every.monthly) }
+                    }
+                    .pickerStyle(.segmented)
+                    if alarm.every == .weekly { weekdays }
+                    if clock || alarm.time != nil {
+                        DatePicker(clock ? "Time" : "Only after", selection: .init(get: { time }, set: { alarm.set(clock: $0) }),
+                                   displayedComponents: .hourAndMinute)
+                    }
+                    if !clock && (alarm.repeats || alarm.date != nil) {
+                        Button(alarm.time == nil ? "Only after a time" : "At any time") { alarm.time = alarm.time == nil ? "09:00" : nil }
                     }
                     if alarm.date != nil {
-                        DatePicker("Day", selection: .init(get: { when }, set: { alarm.set(day: $0) }), displayedComponents: .date)
-                        if alarm.kind == .time || alarm.time != nil {
-                            DatePicker(alarm.kind == .time ? "Time" : "From", selection: .init(get: { when }, set: { alarm.set(clock: $0) }),
-                                       displayedComponents: .hourAndMinute)
-                        } else {
-                            Button("Only after a time") { alarm.set(clock: Date()) }
-                        }
+                        DatePicker(alarm.every == .monthly ? "Day of the month" : "Day", selection: .init(
+                            get: { alarm.from ?? Date() }, set: { alarm.set(day: $0) }), displayedComponents: .date)
                     }
-                    if alarm.kind == .time || alarm.date == nil {
-                        Toggle(alarm.kind == .time ? "Repeat every day" : "Every time", isOn: $alarm.repeats)
+                    if !clock && !alarm.repeats {
+                        Button(alarm.date == nil ? "Only on one day" : "On any day") { alarm.set(day: alarm.date == nil ? Date() : nil) }
                     }
-                } header: { Text("When") } footer: {
-                    if alarm.date != nil && alarm.timeZone.secondsFromGMT() != TimeZone.current.secondsFromGMT() {
-                        Text("Clock time in \(Words.name(alarm.timeZone))")
+                } header: { Text("Repeat and time") } footer: {
+                    if let next = moved.next(after: Date()) {
+                        Text("Next: \(Words.day(next, alarm.timeZone)), \(Words.until(next))")
                     }
                 }
                 .environment(\.timeZone, alarm.timeZone)
                 SoundPicker(sound: $alarm.sound, vibration: $alarm.vibration)
-                if let problem { Text(problem).foregroundStyle(.red) }
+                if clock {
+                    Section("Time zone") {
+                        Button(alarm.place.isEmpty ? "Phone's time" : "\(alarm.place) · \(Words.name(alarm.timeZone))") { choosingPlace = true }
+                        if !alarm.place.isEmpty { Button("Use the phone's time") { alarm.place = "" } }
+                    }
+                }
+                if old { Button("Delete", role: .destructive) { deleting = true } }
             }
-            .navigationTitle("Reminder").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).accessibilityIdentifier("save") }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if let problem { Text(problem).font(.subheadline).foregroundStyle(.red) }
+                    Button("Save reminder", action: save).buttonStyle(MainButton()).accessibilityIdentifier("save")
+                }
+                .padding(.horizontal, 20).padding(.vertical, 10).background(.bar)
+            }
+            .navigationTitle(old ? "Edit reminder" : "New reminder").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .alert("Delete “\(alarm.title)”?", isPresented: $deleting) {
+                Button("Delete", role: .destructive) { tracker.delete(alarm); dismiss() }
+                Button("Cancel", role: .cancel) {}
             }
         }
+        .fullScreenCover(isPresented: $choosingPlace) {
+            MapScreen(picking: alarm, find: asked ? "" : find) { placed in
+                alarm.place = placed.place
+                alarm.lat = placed.lat
+                alarm.lng = placed.lng
+                alarm.zone = placed.zone
+                alarm.radius = placed.radius
+            }
+            .onDisappear { asked = true }
+        }
+        .onChange(of: alarm.kind) { was, now in
+            if (was == .time) == (now == .time) { return }
+            alarm.date = nil // "today" for a clock, "any day" for a place
+            alarm.time = nil
+            if now == .time { alarm.place = "" } else if alarm.every == .monthly { alarm.every = .once }
+            fill()
+        }
+        .onChange(of: alarm.every) { _, now in
+            if now == .weekly && alarm.days == 0 { alarm.days = Alarm.weekdays }
+            if now == .daily || now == .weekly || !clock { alarm.date = nil }
+            fill()
+        }
         .onAppear {
-            guard alarm.kind == .time, alarm.date == nil else { return }
-            let soon = Date().addingTimeInterval(3600)
-            alarm.set(day: soon)
-            alarm.set(clock: soon)
+            fill()
+            if !find.isEmpty && !asked { choosingPlace = true }
         }
     }
 
+    private var weekdays: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<7, id: \.self) { i in
+                let on = alarm.days >> i & 1 == 1
+                Button(Calendar.current.veryShortWeekdaySymbols[(i + 1) % 7]) { alarm.days ^= 1 << i }
+                    .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 42)
+                    .foregroundStyle(on ? Look.ink : .primary)
+                    .background(on ? Look.board : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Calendar.current.weekdaySymbols[(i + 1) % 7]).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+
+    /// A clock always needs a time, and a day unless it repeats by itself.
+    private func fill() {
+        guard clock else { return }
+        if alarm.time == nil { alarm.set(clock: Date().addingTimeInterval(3600)) }
+        if alarm.date == nil && (alarm.every == .once || alarm.every == .monthly) { alarm.set(day: Date()) }
+    }
+
+    /// "Today, 7 am" chosen at 9 am can only mean tomorrow.
+    private var moved: Alarm {
+        var a = alarm
+        if clock && !a.repeats, let from = a.from, from <= Date(), a.calendar.isDateInToday(from) { a.set(day: from.addingTimeInterval(86_400)) }
+        return a
+    }
 
     private func save() {
         alarm.text = alarm.text.trimmingCharacters(in: .whitespaces)
         alarm.on = true
+        alarm = moved
         alarm.lastRang = nil
         guard !alarm.text.isEmpty else { problem = "Type what to remind you."; return }
+        guard clock || !alarm.place.isEmpty else { choosingPlace = true; return }
+        guard alarm.every != .weekly || alarm.days != 0 else { problem = "Choose at least one day."; return }
         guard !alarm.isOver else { problem = "That time has already passed."; return }
         tracker.askNotifications { ok in
             guard ok else { problem = "Allow notifications in Settings first."; return }
@@ -151,78 +239,8 @@ struct ReminderForm: View {
         }
         lastSound = alarm.sound
         lastVibration = alarm.vibration
-        store.remember(SavedPlace(name: alarm.place, lat: alarm.lat, lng: alarm.lng))
-        saved()
+        if !alarm.place.isEmpty { store.remember(SavedPlace(name: alarm.place, lat: alarm.lat, lng: alarm.lng)) }
         dismiss()
     }
 }
 
-struct AlarmList: View {
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var tracker: Tracker
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("language") private var language = ""
-    let edit: (Alarm) -> Void
-    let begin: (Alarm) -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if store.alarms.isEmpty {
-                    Text("No alarms yet. Choose a place on the map, or tap the microphone and say “Wake me up 10 minutes before Majestic” or “Remind me to buy milk when I reach Indiranagar”.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(store.alarms) { a in
-                    HStack {
-                        Button { dismiss(); edit(a) } label: {
-                            VStack(alignment: .leading) {
-                                Text(a.title).lineLimit(1)
-                                Text(Words.summary(a)).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                        }
-                        .foregroundStyle(.primary)
-                        if a.kind == .travel {
-                            let running = tracker.journey?.id == a.id
-                            Button(running ? "Stop" : "Start") {
-                                dismiss()
-                                running ? tracker.stopJourney() : begin(a)
-                            }
-                            .buttonStyle(.bordered)
-                        } else {
-                            Toggle(a.title, isOn: .init(get: { a.on }, set: { turn(a, $0) })).labelsHidden()
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .onDelete { rows in
-                    for a in rows.map({ store.alarms[$0] }) {
-                        if tracker.journey?.id == a.id { tracker.stopJourney() }
-                        tracker.disarm(a)
-                        store.alarms.removeAll { $0.id == a.id }
-                    }
-                }
-                Section("Settings") {
-                    Picker("Voice language", selection: $language) {
-                        ForEach(Speech.languages, id: \.0) { Text($0.1).tag($0.0) }
-                    }
-                }
-                AdSlot()
-            }
-            .navigationTitle("My alarms").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
-        }
-    }
-
-    private func turn(_ a: Alarm, _ on: Bool) {
-        var a = a
-        a.on = on
-        if on && a.isOver { // needs a new day first
-            dismiss()
-            edit(a)
-            return
-        }
-        store.put(a)
-        tracker.arm(a)
-    }
-}

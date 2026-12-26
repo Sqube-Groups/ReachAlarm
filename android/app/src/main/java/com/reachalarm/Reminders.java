@@ -41,7 +41,7 @@ final class Reminders {
     static void armAll(Context c, boolean ringIfThere) {
         for (Alarm a : Alarm.all(c)) {
             // After a restart, "ring if there" would repeat a reminder for a place you never left.
-            if (a.kind != Alarm.TRAVEL && a.on) arm(c, a, ringIfThere && !a.repeat && a.date != null);
+            if (a.kind != Alarm.TRAVEL && a.on) arm(c, a, ringIfThere && !a.repeats() && a.date != null);
         }
     }
 

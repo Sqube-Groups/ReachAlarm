@@ -16,6 +16,9 @@ import java.util.List;
 /** One travel alarm or reminder, and the small on-device list of them. */
 final class Alarm {
     static final int TRAVEL = 0, ARRIVE = 1, LEAVE = 2, TIME = 3;
+    /** How often. For places DAILY means every visit, and MONTHLY isn't offered. */
+    static final int ONCE = 0, DAILY = 1, WEEKLY = 2, MONTHLY = 3;
+    static final int WEEKDAYS = 0b0011111, WEEKEND = 0b1100000, ALL_DAYS = 0b1111111;
 
     int id;
     int kind = TRAVEL;
@@ -29,14 +32,35 @@ final class Alarm {
     /** Reminders: only on this day, from this time, both as read on a clock at the place. */
     LocalDate date;
     LocalTime time;
-    boolean repeat;
+    int every = ONCE;
+    /** WEEKLY: chosen days, bit 0 is Monday. */
+    int days;
     boolean on = true;
     /** Ringtone address; null for the phone's own alarm sound, empty for silent. */
     String sound;
     int vibration = Sounds.STRONG;
     long lastRang;
 
-    ZoneId zone() { return Zones.at(lat, lng); }
+    /** Without a place the phone's own clock counts, wherever it travels. */
+    ZoneId zone() { return place.isEmpty() ? ZoneId.systemDefault() : Zones.at(lat, lng); }
+
+    boolean repeats() { return every != ONCE; }
+
+    private boolean on(LocalDate d) {
+        switch (every) {
+            case WEEKLY: return (days >> (d.getDayOfWeek().getValue() - 1) & 1) == 1;
+            case MONTHLY: return date != null && d.getDayOfMonth() == Math.min(date.getDayOfMonth(), d.lengthOfMonth());
+            default: return true;
+        }
+    }
+
+    /** Whether reaching or leaving the place at this moment should ring. */
+    boolean counts(long now) {
+        if (now < from() || until() > 0 && now >= until()) return false;
+        if (!repeats()) return true;
+        java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(now).atZone(zone());
+        return on(t.toLocalDate()) && (time == null || !t.toLocalTime().isBefore(time));
+    }
 
     String title() { return text.isEmpty() ? place : text; }
 
@@ -52,21 +76,23 @@ final class Alarm {
 
     /** Next ring of a clock reminder, or 0 when it is over. */
     long nextTime(long now) {
-        if (date == null || time == null) return 0;
+        if (time == null) return 0;
+        if (!repeats()) return from() > now ? from() : 0;
         ZoneId z = zone();
-        long at = from();
-        if (at > now) return at;
-        if (!repeat) return 0;
         LocalDate d = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate();
-        at = Zones.millis(d, time, z);
-        return at > now ? at : Zones.millis(d.plusDays(1), time, z);
+        if (date != null && date.isAfter(d)) d = date;
+        for (int i = 0; i < 40; i++, d = d.plusDays(1)) { // a month and a little covers every rule
+            long at = on(d) ? Zones.millis(d, time, z) : 0;
+            if (at > now) return at;
+        }
+        return 0;
     }
 
     JSONObject json() throws JSONException {
         return new JSONObject().put("id", id).put("kind", kind).put("text", text).put("place", place)
                 .put("lat", lat).put("lng", lng).put("minutes", minutes).put("metres", metres).put("radius", radius)
                 .put("date", date == null ? null : date.toString()).put("time", time == null ? null : time.toString())
-                .put("repeat", repeat).put("on", on).put("sound", sound).put("vibration", vibration)
+                .put("every", every).put("days", days).put("on", on).put("sound", sound).put("vibration", vibration)
                 .put("rang", lastRang);
     }
 
@@ -83,7 +109,8 @@ final class Alarm {
         a.radius = o.getInt("radius");
         a.date = o.has("date") ? LocalDate.parse(o.getString("date")) : null;
         a.time = o.has("time") ? LocalTime.parse(o.getString("time")) : null;
-        a.repeat = o.getBoolean("repeat");
+        a.every = o.has("every") ? o.getInt("every") : o.optBoolean("repeat") ? DAILY : ONCE; // version 1.0 had a yes/no
+        a.days = o.optInt("days");
         a.on = o.getBoolean("on");
         a.sound = o.has("sound") ? o.getString("sound") : null;
         a.vibration = o.getInt("vibration");

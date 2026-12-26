@@ -56,6 +56,17 @@ final class Sounds {
         return c.getString(R.string.sound_chosen);
     }
 
+    /** Tone and vibration in one line. */
+    static String line(Context c, String sound, int vibration) {
+        String tone = name(c, sound);
+        for (int i = 0; i < VIBRATIONS.length; i++) {
+            if (VIBRATION_IDS[i] == vibration && vibration != OFF) {
+                return c.getString(R.string.sound_line, tone, c.getString(VIBRATIONS[i]));
+            }
+        }
+        return c.getString(R.string.sound_line_off, tone);
+    }
+
     void start(String sound, int vibration) {
         stop();
         if (sound == null || !sound.isEmpty()) {
