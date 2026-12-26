@@ -37,7 +37,7 @@ Under **App content**. You sign these answers, so read them first.
 
 - **Main purpose of the app:** An alarm that rings before the user's stop, and reminders that ring when the user reaches or leaves a place.
 - **The one feature that needs it:** Reminders at places. The user picks a place, and the app reminds them when they arrive or leave, while the app is closed. It cannot work with location only while in use.
-- **Video, 30 seconds or shorter:** open the app, tap New, choose a place reminder, pick a place, show the message "Allow location all the time", tap Continue, choose "Allow all the time", save, close the app, show the reminder ringing.
+- **Video, 30 seconds or shorter:** open the app, tap New, choose a place reminder, pick a place, show the message "Allow location all the time", tap Continue, choose "Allow all the time", save, close the app, show the reminder ringing. If there is time, also show that tapping Cancel saves nothing and that the message comes back next time. Declare only this one feature; Google rejects forms with more than one.
 
 ## Alarms
 

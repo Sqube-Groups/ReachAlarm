@@ -42,12 +42,13 @@
 
 ## Main risks
 
-- **High:** Background location is reviewed by hand and is often refused at first. It is only for place reminders, which the listing names. The disclosure, form text and video steps are ready.
+- **High:** Background location is reviewed by hand and is often refused at first. It is only for place reminders, which the listing names. The notice uses the wording Google recommends. Google counts convenience as a small benefit, so stress the main purpose: never missing a stop or a place. Closed tests are reviewed too. If Google still refuses, publish without place reminders first.
 - **Medium:** Google removes geofencing as an allowed foreground-service use on 27 January 2027. Place reminders already use Google's geofence API. The foreground service only follows a journey the user started. Say this in the form.
-- **High:** The satellite map uses Esri's public tile address without an Esri account. I could not confirm that Esri allows this in a published app. Get an ArcGIS developer account and key (it has a free tier), or remove the satellite map before production.
+- **High:** The satellite map uses Esri's public tile address without an Esri account. Esri's terms summary asks for a subscription when no Esri software is used. Google's Device and Network Abuse policy forbids using a service against its terms, so this could also become a Google Play violation. Get an ArcGIS developer account and key (it has a free tier), or remove the satellite map before production.
 - **Medium:** The free map servers are for light use. Photon throttles heavy use, and FOSSGIS allows at most one request a second and no heavy use. If they block the app, search or roads stop working. Watch usage in closed testing. Before a large launch, rent or run your own servers.
 - **Medium:** It keeps the phone awake during a journey. Google counts more than 2 hours a day in the background. It lasts only as long as the journey. Watch "Excessive partial wake locks" in Android vitals.
 - **Medium:** People may rely on it too much. The listing says not to rely on it alone.
+- **Medium:** Selling anything, also the support payments, makes Google show your full address on Google Play. Decide before you create the payments profile. You can publish without the four products; the support page then says it is not available.
 
 ## Files
 

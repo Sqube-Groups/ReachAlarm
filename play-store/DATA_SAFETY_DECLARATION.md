@@ -5,7 +5,7 @@ For **App content > Data safety**. Rules: [Data safety form](https://support.goo
 | Data | Leaves the phone? | Evidence |
 |---|---|---|
 | Approximate location | Yes | Search sends the map position rounded to about 1 km (`Search.java`) |
-| Precise location | Yes | The position on a journey goes to the routing server; addresses are looked up by Android |
+| Precise location | Yes | The position on a journey and goes to the routing server; addresses are looked up by Android |
 | Other actions or search history ("In-app search history") | Yes | Search words go to Photon and the Android geocoder |
 | Purchase history | No | Google Play handles it. The app keeps a fingerprint on the phone only. |
 

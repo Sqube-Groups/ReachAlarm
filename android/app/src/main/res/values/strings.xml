@@ -124,7 +124,7 @@
     <string name="setup_full">Allow full-screen alarms</string>
     <string name="setup_full_body">Shows the alarm over the lock screen.</string>
     <string name="background_title">Allow location all the time</string>
-    <string name="background_body">Reach Alarm uses your location to remind you when you reach or leave a place, even when the app is closed or not in use. Places are checked on your phone and never sent to us.\n\nOn the next page choose “Allow all the time”.</string>
+    <string name="background_body">Reach Alarm collects location data to enable reminders when you reach or leave a place, even when the app is closed or not in use. Places are checked on your phone and never sent to us.\n\nOn the next page choose “Allow all the time”.</string>
     <string name="battery_title">Let it run in the background</string>
     <string name="battery_body">Some phones stop apps when the screen is off, and the alarm could be missed. On the next page tap Battery, then Unrestricted.</string>
     <string name="open_settings">Open settings</string>
