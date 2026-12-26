@@ -10,6 +10,7 @@ final class JourneyUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app.launchArguments = ["-fresh"]
+        app.resetAuthorizationStatus(for: .location) // so that iPhone asks in every test
     }
 
     private func at(_ metresSouth: Double, speed: Double = 0) {
