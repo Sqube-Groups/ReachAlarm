@@ -18,11 +18,11 @@ After installing, allow location and notifications when asked. For reminders at 
 |---|---|---|---|---|
 | ![List of alarms with the next one on top](docs/android-home.png) | ![Reminder set for chosen weekdays](docs/android-repeat.png) | ![Map with an area around Cubbon Park](docs/android-place.png) | ![Time and distance left on a journey](docs/android-journey.png) | ![Full-screen alarm with a Stop button](docs/android-ringing.png) |
 
-**iPhone** (version 1.0; new pictures follow)
+**iPhone**
 
-| Choose a stop | On the way | Ringing | Reminder | My alarms |
+| Alarms | Repeat on chosen days | Choose a place | On the way | Ringing |
 |---|---|---|---|---|
-| ![Map with a stop chosen in Cubbon Park](docs/iphone-travel.png) | ![Time and distance left on a journey](docs/iphone-journey.png) | ![Full-screen alarm with a Stop button](docs/iphone-ringing.png) | ![Form for a reminder to buy flowers](docs/iphone-reminder.png) | ![List of alarms](docs/iphone-alarms.png) |
+| ![List of alarms with the next one on top](docs/iphone-home.png) | ![Reminder set for Monday and Friday](docs/iphone-repeat.png) | ![Map with an area around Cubbon Park](docs/iphone-place.png) | ![Time and distance left on a journey](docs/iphone-journey.png) | ![Full-screen alarm with a Stop button](docs/iphone-ringing.png) |
 
 ## What it does
 

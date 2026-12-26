@@ -398,7 +398,7 @@ enum Words {
         switch a.every {
         case .once: return ""
         case .daily: return a.kind == .time ? "Every day" : "Every time"
-        case .monthly: return "Day \(a.monthDay ?? 1) of every month"
+        case .monthly: return "Monthly, day \(a.monthDay ?? 1)"
         case .weekly:
             if a.days == Alarm.allDays { return "Every day" }
             if a.days == Alarm.weekdays { return "Weekdays" }
