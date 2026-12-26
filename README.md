@@ -1,6 +1,6 @@
 # Reach Alarm
 
-Wakes you before your stop, and reminds you at places. For Android and iPhone. No ads, no account.
+Wakes you before your stop, and reminds you at places. For Android and iPhone. No ads, no account. On Android, optional support payments go through Google Play and unlock nothing except a small badge.
 
 ## Download
 
@@ -49,14 +49,18 @@ The rule for when to ring is in `Eta.java` and `Eta.swift`. The voice rules are 
 
 ### Build for Android
 
-Needs JDK 17 and the Android SDK (platform 35).
+Needs JDK 17 and the Android SDK (platform 36).
 
 ```
 cd android
 ./gradlew assembleRelease
 ```
 
-Release builds are signed with the local debug key. Use your own key before putting the app in a store.
+From the main folder, `python3 release.py` runs the tests and checks, then writes the signed bundle for Google Play and an APK to `play-store/artifacts`. It never uploads anything.
+
+The signing key and its password stay outside the project, in `~/.android/reach-alarm-signing`. Back them up and never share them: updates need the same key.
+
+From version 1.2 the app has a new ID and signing key, so it installs next to version 1.1. Alarms do not move over.
 
 ### Build for iPhone
 
@@ -73,7 +77,7 @@ Choose your team under Signing, then run it on your iPhone.
 
 ### Tests
 
-Every push builds both apps and runs pretend journeys on a virtual Android phone and a simulated iPhone: ringing by time and by distance, with the screen off or the app in the background, and reminders on arrival. They also add and change repeating reminders. The Android tests also cover a lost signal and a restart. The Android test build installs as a separate app, `com.reachalarm.dev`, so it can also run on your own phone without touching your alarms.
+Every push builds both apps and runs pretend journeys on a virtual Android phone and a simulated iPhone: ringing by time and by distance, with the screen off or the app in the background, and reminders on arrival. They also add and change repeating reminders. The Android tests also cover a lost signal and a restart. The Android test build installs as a separate app, `com.sqube.reachalarm.dev`, so it can also run on your own phone without touching your alarms.
 
 ## Limits
 

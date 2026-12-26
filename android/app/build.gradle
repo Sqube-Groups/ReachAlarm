@@ -2,18 +2,34 @@ plugins {
     id 'com.android.application'
 }
 
+// Signing files stay outside the project: reach-alarm.p12, password and play-key.txt. See play-store/SIGNING_GUIDE.md.
+def keys = new File(System.getenv('REACH_ALARM_KEYS') ?: "${System.getProperty('user.home')}/.android/reach-alarm-signing")
+def read = { String name -> providers.fileContents(layout.projectDirectory.file(new File(keys, name).path)).asText.map { it.trim() } }
+
 android {
-    namespace 'com.reachalarm'
-    compileSdk 35
+    namespace 'com.sqube.reachalarm'
+    compileSdk 36
 
     defaultConfig {
-        applicationId 'com.reachalarm'
+        applicationId 'com.sqube.reachalarm'
         minSdk 26
-        targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        targetSdk 36
+        versionCode 3
+        versionName '1.2'
+        buildConfigField 'String', 'PLAY_KEY', "\"${read('play-key.txt').getOrElse('')}\""
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    signingConfigs {
+        release {
+            if (read('password').present) {
+                storeFile new File(keys, 'reach-alarm.p12')
+                storePassword read('password').get()
+                keyAlias 'reach-alarm'
+                keyPassword read('password').get()
+            }
+        }
     }
 
     buildTypes {
@@ -24,16 +40,17 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-            // Debug key so the build installs directly. Use a real key before distributing in a store.
-            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            ndk { debugSymbolLevel 'SYMBOL_TABLE' }
+            signingConfig read('password').present ? signingConfigs.release : null
         }
     }
 
     // The voice test cases are shared with the iPhone app.
     sourceSets.test.resources.srcDirs += '../../shared'
 
-    buildFeatures { buildConfig true } // the tests ask for their app name
+    buildFeatures { buildConfig true }
+    testOptions.unitTests.returnDefaultValues = true
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -50,6 +67,7 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'org.maplibre.gl:android-sdk:11.13.5'
     implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'com.android.billingclient:billing:9.2.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     androidTestImplementation 'androidx.test:runner:1.6.2'

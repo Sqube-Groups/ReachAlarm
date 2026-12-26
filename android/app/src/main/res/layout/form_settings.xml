@@ -39,12 +39,12 @@
     android:ellipsize="end"
     android:maxLines="1"
     android:text="@string/language_phone"  />
-    
-<TextView
-    android:id="@+id/credits"
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/about"
+    style="@style/Widget.Material3.Button.OutlinedButton"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:textColor="@color/text_dim"
-    android:textSize="13sp"
-    android:layout_marginTop="16dp" android:text="@string/credits" />
+    android:layout_height="56dp"
+    android:layout_marginTop="8dp"
+    android:gravity="start|center_vertical"
+    android:text="@string/about_open" />
 </LinearLayout>

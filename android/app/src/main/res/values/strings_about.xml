@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">About</string>
+    <string name="about_version">Version %1$s · Made by Sqube</string>
+    <string name="about_map">Map © OpenStreetMap contributors, OpenFreeMap. Search by Photon. Roads by OSRM and FOSSGIS. Satellite © Esri.</string>
+    <string name="about_fix">Report a map mistake</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="licences">Open-source licences</string>
+    <string name="retry">Try again</string>
+    <string name="support">Support Sqube</string>
+    <string name="supporter">★ Sqube supporter</string>
+    <string name="support_why">This app is free and has no ads. If you find it useful, you can send Sqube a small one-time thank-you. It\'s your choice.</string>
+    <string name="support_same">You get a small supporter badge on the About page. Everything else is the same for everyone.</string>
+    <string name="support_note">Google Play handles the payment. This is not a charity donation.</string>
+    <string name="support_loading">Getting amounts from Google Play…</string>
+    <string name="support_none">This isn\'t available right now. The app works as usual.</string>
+    <string name="support_amount">%1$s · %2$s</string>
+    <string name="support_thanks">Thank you for your support!</string>
+    <string name="support_pending">Your payment is waiting for approval. It will finish when Google Play confirms it.</string>
+    <string name="support_failed">The payment didn\'t go through. Please try again later.</string>
+    <string name="support_cancelled">Cancelled. Nothing was charged.</string>
+    <string-array name="support_names">
+        <item>Small</item>
+        <item>Medium</item>
+        <item>Big</item>
+        <item>Very big</item>
+    </string-array>
+</resources>

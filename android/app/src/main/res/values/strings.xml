@@ -98,7 +98,6 @@
     <string name="volume">Alarm volume: %1$d%%</string>
     <string name="voice_language">Voice language</string>
     <string name="language_phone">Same as phone</string>
-    <string name="credits">Map © OpenStreetMap contributors, OpenFreeMap. Search by Photon. Satellite © Esri.</string>
     <string name="done">Done</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
@@ -125,9 +124,12 @@
     <string name="setup_full">Allow full-screen alarms</string>
     <string name="setup_full_body">Shows the alarm over the lock screen.</string>
     <string name="background_title">Allow location all the time</string>
-    <string name="background_body">A reminder has to notice the place while the app is closed. On the next page choose “Allow all the time”.</string>
+    <string name="background_body">Reach Alarm uses your location to remind you when you reach or leave a place, even when the app is closed or not in use. Places are checked on your phone and never sent to us.\n\nOn the next page choose “Allow all the time”.</string>
     <string name="battery_title">Let it run in the background</string>
-    <string name="battery_body">Some phones stop apps when the screen is off. Allow this so the alarm isn\'t missed.</string>
+    <string name="battery_body">Some phones stop apps when the screen is off, and the alarm could be missed. On the next page tap Battery, then Unrestricted.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="not_now">Not now</string>
+    <string name="about_open">About, privacy and support</string>
     <string name="watch_failed">The phone can\'t watch this place. Check that Location and Google Location Accuracy are on.</string>
     <string name="delete_ask">Delete “%1$s”?</string>
     <string name="add">New alarm</string>

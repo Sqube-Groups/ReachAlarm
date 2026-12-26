@@ -9,3 +9,9 @@ ios/build.log
 ios/result*
 ios/screens/
 android/screens/
+*.aab
+*.p12
+*.jks
+*.keystore
+/play-store/artifacts/*
+!/play-store/artifacts/checksums.sha256
