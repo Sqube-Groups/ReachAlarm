@@ -4,7 +4,7 @@ Wakes you before your stop, and reminds you at places. For Android and iPhone. N
 
 ## Download
 
-**[Download for Android](https://github.com/Sqube-Groups/ReachAlarm/raw/main/apk/ReachAlarm-1.1.apk)** (version 1.1, 25 MB, Android 8.0 or later)
+**[Download for Android](https://github.com/Sqube-Groups/apps)** (version 1.2, Android 8.0 or later)
 
 There is no iPhone download yet. Apple requires a developer account to share an app, so for now you build it yourself on a Mac (see below).
 

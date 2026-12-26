@@ -24,12 +24,23 @@ final class JourneyUITests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
-    /// Answers iPhone's own permission questions.
-    private func allow(_ labels: [String], wait: Double = 6) {
-        for l in labels {
-            let b = springboard.buttons[l]
-            if b.waitForExistence(timeout: wait) { b.tap(); return }
-        }
+    /// Answers iPhone's own permission questions. A slow simulator can show them late or miss the first tap.
+    @discardableResult
+    private func allow(_ labels: [String], wait: Double = 8) -> Bool {
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for l in labels {
+                let b = springboard.buttons[l]
+                guard b.exists else { continue }
+                for _ in 0..<4 where b.exists {
+                    b.tap()
+                    if b.waitForNonExistence(timeout: 4) { return true }
+                }
+                return !b.exists
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < end
+        return false
     }
 
     /// Sentences can be typed on the map as well as spoken.
@@ -49,7 +60,7 @@ final class JourneyUITests: XCTestCase {
     func testTravelAlarmRingsInTheBackground() {
         at(5000)
         app.launch()
-        allow(["Allow While Using App"], wait: 20)
+        XCTAssertTrue(allow(["Allow While Using App"], wait: 60), "iPhone never asked for the location")
         sleep(2)
         shot("ios-empty")
         app.buttons["add"].tap()
@@ -86,7 +97,7 @@ final class JourneyUITests: XCTestCase {
     func testReminderFromASentence() {
         at(3000)
         app.launch()
-        allow(["Allow While Using App"], wait: 20)
+        XCTAssertTrue(allow(["Allow While Using App"], wait: 60), "iPhone never asked for the location")
         sleep(4)
         say("Remind me to buy flowers when I reach Cubbon Park")
         sleep(6)
@@ -112,7 +123,7 @@ final class JourneyUITests: XCTestCase {
     func testRepeatingRemindersAreAllInTheList() {
         at(3000)
         app.launch()
-        allow(["Allow While Using App"], wait: 20)
+        XCTAssertTrue(allow(["Allow While Using App"], wait: 60), "iPhone never asked for the location")
         var first = true
         for text in ["Remind me to drink water every day at 8 am", "Remind me to go to the gym every Monday and Friday at 6:30 am",
                      "Remind me to pay rent every month on the 5th at 10 am", "Remind me to call the plumber tomorrow at 11 am"] {
