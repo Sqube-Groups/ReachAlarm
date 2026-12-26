@@ -95,17 +95,6 @@ import java.util.function.Consumer;
 public class MainActivity extends AppCompatActivity {
     private static final String STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty";
     private static final String STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
-    private static final String ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-    private static final String STYLE_SATELLITE = "{\"version\":8,\"sources\":{"
-            + raster("sat", "World_Imagery", "Imagery © Esri, Maxar, Earthstar Geographics") + ","
-            + raster("names", "Reference/World_Boundaries_and_Places", "© Esri")
-            + "},\"layers\":[{\"id\":\"sat\",\"type\":\"raster\",\"source\":\"sat\"},"
-            + "{\"id\":\"names\",\"type\":\"raster\",\"source\":\"names\"}]}";
-
-    private static final String STYLE_TERRAIN = "{\"version\":8,\"sources\":{"
-            + raster("topo", "World_Topo_Map", "© Esri and contributors")
-            + "},\"layers\":[{\"id\":\"topo\",\"type\":\"raster\",\"source\":\"topo\"}]}";
-
     // Slider stops: fine steps for small values, coarse for large ones.
     static final int[] MINUTES = {1, 2, 3, 5, 7, 10, 12, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90, 120};
     static final int[] METRES = {300, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 15000,
@@ -359,7 +348,7 @@ public class MainActivity extends AppCompatActivity {
     private void statusBar() {
         boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        boolean light = mapWanted ? Place.prefs(this).getString("map", "standard").matches("standard|terrain") : !night;
+        boolean light = mapWanted ? Place.prefs(this).getString("map", "standard").equals("standard") : !night;
         WindowCompat.getInsetsController(getWindow(), mapView).setAppearanceLightStatusBars(light);
     }
 
@@ -424,11 +413,6 @@ public class MainActivity extends AppCompatActivity {
 
     // ---- Map -------------------------------------------------------------------------------
 
-    private static String raster(String id, String service, String credit) {
-        return "\"" + id + "\":{\"type\":\"raster\",\"tileSize\":256,\"maxzoom\":19,\"attribution\":\"" + credit
-                + "\",\"tiles\":[\"" + ESRI + service + "/MapServer/tile/{z}/{y}/{x}\"]}";
-    }
-
     private void onMapReady(MapLibreMap m, boolean first) {
         map = m;
         m.setMaxZoomPreference(20);
@@ -478,14 +462,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyStyle() {
         String type = Place.prefs(this).getString("map", "standard");
-        Style.Builder b = new Style.Builder();
-        if (type.equals("satellite")) b.fromJson(STYLE_SATELLITE);
-        else if (type.equals("terrain")) b.fromJson(STYLE_TERRAIN);
-        else b.fromUri(type.equals("dark") ? STYLE_DARK : STYLE_LIGHT);
+        Style.Builder b = new Style.Builder().fromUri(type.equals("dark") ? STYLE_DARK : STYLE_LIGHT);
         meSource = areaSource = endSource = null;
         statusBar();
         map.setStyle(b, style -> {
-            int accent = getColor(R.color.launcher_bg), edge = type.matches("standard|terrain") ? 0xFF1A1B1D : accent;
+            int accent = getColor(R.color.launcher_bg), edge = type.equals("standard") ? 0xFF1A1B1D : accent;
             Roadmap.improve(style, type);
             style.addSource(areaSource = new GeoJsonSource("area"));
             style.addSource(endSource = new GeoJsonSource("end"));
@@ -508,8 +489,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showLayers(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
-        String[] keys = {"standard", "satellite", "terrain", "dark"};
-        int[] names = {R.string.map_standard, R.string.map_satellite, R.string.map_terrain, R.string.map_dark};
+        String[] keys = {"standard", "dark"};
+        int[] names = {R.string.map_standard, R.string.map_dark};
         String now = Place.prefs(this).getString("map", "standard");
         for (int i = 0; i < keys.length; i++) {
             menu.getMenu().add(1, i, i, names[i]).setCheckable(true).setChecked(keys[i].equals(now));

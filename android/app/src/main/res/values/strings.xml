@@ -7,9 +7,7 @@
     <string name="my_location">Go to my location</string>
     <string name="layers">Map type</string>
     <string name="map_standard">Roads</string>
-    <string name="map_terrain">Hills and terrain</string>
     <string name="map_dark">Dark</string>
-    <string name="map_satellite">Satellite and roads</string>
     <string name="save_place">Save place</string>
     <string name="unsave_place">Remove saved place</string>
     <string name="dropped_pin">Selected point</string>

@@ -4,7 +4,7 @@
 
 | Test | Result | Notes |
 |---|---|---|
-| Unit tests | PASS | Travel time, voice, repeat and Support tests |
+| Unit tests | PASS | Travel time, voice, repeat tests |
 | Lint (code check) | PASS | release.py |
 | Release bundle and APK build, signature, 16 KB alignment | PASS | release.py |
 | Rings by time with the screen off | PASS | journey test |
@@ -19,7 +19,7 @@
 | Daily reminder rings and is set for tomorrow | PASS | journey test |
 | Reminder on arrival | PASS | journey test. It failed while Google Location Accuracy was off, and passed after turning it on. The app tells the user to turn it on. |
 | Opens offline, 150% text | PASS | flight mode |
-| About and Support pages | PASS | Android 16 emulator, 16 KB pages |
+| About page | PASS | Android 16 emulator, 16 KB pages |
 | Sideways phone | NOT RUN | the app is set to stay upright on phones |
 | A real journey on a bus or train | NOT RUN | the tests use pretended positions |
 | Dark mode | NOT RUN | not repeated for this version |
@@ -34,23 +34,7 @@
 
 ## Payments
 
-| Case | Result | How |
-|---|---|---|
-| Successful payment | PASS | unit test with a pretend Google Play |
-| Cancelled | PASS | unit test with a pretend Google Play |
-| Waiting for the bank, then approved | PASS | unit test with a pretend Google Play |
-| Waiting, then declined | PASS | unit test with a pretend Google Play |
-| Failed | PASS | unit test with a pretend Google Play |
-| Same amount paid again | PASS | unit test with a pretend Google Play |
-| Network lost while finishing | PASS | unit test with a pretend Google Play |
-| App closed during payment | PASS | unit test with a pretend Google Play |
-| Same payment reported twice | PASS | unit test with a pretend Google Play |
-| Refunded before it was finished | PASS | unit test with a pretend Google Play |
-| Fake or foreign payment | PASS | unit test with a pretend Google Play |
-| Google Play missing, or no products | PASS | unit test with a pretend Google Play |
-| Support page without products | PASS | emulator |
-| Real test purchases of all four amounts | PENDING | needs products and a licence tester |
-| Refund after the payment was finished | PENDING | the badge stays, see SECURITY_AUDIT.md |
+Payments are left out of this version. The payment code is kept for later. With payments turned on, its 16 unit tests passed on 26 December 2026. No real payment was made.
 
 ## Still to do by people
 

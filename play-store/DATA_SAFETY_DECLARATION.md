@@ -7,7 +7,6 @@ For **App content > Data safety**. Rules: [Data safety form](https://support.goo
 | Approximate location | Yes | Search sends the map position rounded to about 1 km (`Search.java`) |
 | Precise location | Yes | The position on a journey and goes to the routing server; addresses are looked up by Android |
 | Other actions or search history ("In-app search history") | Yes | Search words go to Photon and the Android geocoder |
-| Purchase history | No | Google Play handles it. The app keeps a fingerprint on the phone only. |
 
 ## Answers
 
@@ -22,8 +21,4 @@ For **App content > Data safety**. Rules: [Data safety form](https://support.goo
 | Required or optional? | Optional: users can refuse location and still use reminders at a time. |
 | Purpose | App functionality only |
 
-## Google's Billing Library
-
-It contains Google's own logging parts (`com.google.android.datatransport`), which can send technical information to Google. Before you send the form, look up `com.android.billingclient:billing` in the [Google Play SDK Index](https://play.google.com/sdks) and add what Google lists there, for example diagnostics. I could not confirm that list.
-
-Everything else in the app was checked in the source: no analytics, no ads, no advertising ID, no contacts, files, camera or microphone (voice typing uses the phone's own speech app).
+The app was checked in the source: no analytics, no ads, no advertising ID, no contacts, files, camera or microphone (voice typing uses the phone's own speech app).

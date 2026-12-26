@@ -26,7 +26,6 @@ Invite 15 to 20 people, so that you still have 12 if some leave. Use real people
 7. Restart the phone with an alarm set
 8. Ride through an area with a weak signal
 9. Refuse the location permission, then try to make an alarm
-10. Open the support page. Licence testers can try a payment; it costs nothing.
 
 ## Feedback form
 

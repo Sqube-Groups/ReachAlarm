@@ -8,7 +8,7 @@
 
     Wakes you before your stop and reminds you at places. No ads, no account.
 
-**Full description** (1427 of 4000)
+**Full description** (1332 of 4000)
 
 ```
 Sleep on the bus or train. Reach Alarm wakes you before your stop.
@@ -26,7 +26,7 @@ ALSO
 • One clear list, with what rings next on top.
 • Voice typing: say "Wake me up 10 minutes before Majestic".
 • Your own ringtone or music, and a vibration pattern.
-• Road, satellite, hill and dark maps.
+• Light and dark maps, with small roads easy to see.
 • Uses the clock at the place you travel to.
 
 WHY IT ASKS FOR LOCATION ALL THE TIME
@@ -37,7 +37,7 @@ GOOD TO KNOW
 • Do not rely on it alone when missing a stop would be serious.
 
 FREE AND PRIVATE
-No ads, no account, no tracking. Every feature is free. If you like the app, you can make an optional one-time payment to support Sqube. It only adds a small badge.
+No ads, no account, no tracking. Every feature is free.
 ```
 
 | Field | Value |
@@ -51,7 +51,7 @@ No ads, no account, no tracking. Every feature is free. If you like the app, you
 | Privacy policy | https://sqube.in/privacy/reach-alarm/ |
 | Countries | start with India; the map works everywhere |
 | Language of the listing | English (India) |
-| Price | Free, with in-app purchases |
+| Price | Free |
 | External marketing | your choice |
 
 hello@sqube.in is on the Sqube website, but the domain had no mail server on 26 December 2026. Set up mail and send a test message first, or use another address.

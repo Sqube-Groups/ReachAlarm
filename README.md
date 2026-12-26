@@ -1,6 +1,6 @@
 # Reach Alarm
 
-Wakes you before your stop, and reminds you at places. For Android and iPhone. No ads, no account. On Android, optional support payments go through Google Play and unlock nothing except a small badge.
+Wakes you before your stop, and reminds you at places. For Android and iPhone. No ads, no account.
 
 ## Download
 
@@ -32,7 +32,7 @@ After installing, allow location and notifications when asked. For reminders at 
 - **Everything in one list:** what rings next is on top, and one tap shows only the repeating ones. Reminders at places can repeat too, every time or on chosen days.
 - **Voice typing:** say "Wake me up 10 minutes before Majestic" "Remind me to buy milk when I reach Indiranagar" or "Remind me to drink water every day at 8 am". You check it before it starts.
 - **Your sound:** choose a ringtone or a music file, and a vibration pattern.
-- **Maps on Android:** roads, satellite with roads, hills, and dark. Small village roads are drawn early and clearly.
+- **Maps on Android:** light and dark. Small village roads are drawn early and clearly.
 - **Other countries:** arrival times and reminders use the clock at the place, not only your phone's.
 
 Your places, alarms and reminders stay on your phone. Search text and map positions go to the map services listed below.
@@ -84,13 +84,13 @@ Every push builds both apps and runs pretend journeys on a virtual Android phone
 - iPhone apps can't use the phone's built-in ringtones, so the iPhone app has its own four and can add music files.
 - On iPhone, a reminder at a time rings for about 30 to 90 seconds unless you open it, and one phone can watch 20 places at once.
 - On Android, reminders at places need **Google Location Accuracy** to be on (Settings > Location > Location services).
-- The Android map comes from OpenStreetMap, which volunteers make. A small road that is missing there is missing here; the satellite map helps.
+- The Android map comes from OpenStreetMap, which volunteers make. A small road that is missing there is missing here.
 - Full sentences by voice are understood in English. In other languages you can speak a place name.
 - Don't rely on it alone when missing a stop would be serious.
 
 ## Services
 
-Android: OpenFreeMap and OpenStreetMap (map), Photon (search), routing.openstreetmap.de (road distance), Esri (satellite and hills), Google Play services (location). iPhone: Apple Maps. The free servers are for light use; use your own before a large release.
+Android: OpenFreeMap and OpenStreetMap (map), Photon (search), routing.openstreetmap.de (road distance), Google Play services (location). iPhone: Apple Maps. The free servers are for light use; use your own before a large release.
 
 Time zones on Android come from [LatLongToTimezone](https://github.com/drtimcooper/LatLongToTimezone) by Tim Cooper (MIT, see `shared/TimezoneMapper-LICENSE.md`).
 

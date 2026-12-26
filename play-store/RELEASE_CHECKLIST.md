@@ -7,8 +7,6 @@
 - [x] Signed app bundle
 - [x] Edge to edge and Back on Android 16
 - [x] Known security holes in libraries
-- [x] Billing Library 8 or newer
-- [x] Payment handling
 - [x] Privacy policy text
 - [x] Store texts and graphics
 
@@ -21,14 +19,9 @@
 ## Before closed testing
 - [ ] Privacy page opens: https://sqube.in/privacy/reach-alarm/
 - [ ] Support email receives mail
-- [ ] Payments profile, bank and tax details added
-- [ ] Four products created and active
-- [ ] Licence key added, version code raised, new bundle built and uploaded
-- [ ] Test purchases done with a licence tester
 - [ ] All forms under App content filled in
 - [ ] Listing, icon, feature graphic and screenshots uploaded
 - [ ] Videos recorded and linked
-- [ ] Satellite map: Esri account added, or map removed
 
 ## Before production
 - [ ] 12 or more testers, opted in for 14 days in a row

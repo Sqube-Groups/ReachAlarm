@@ -2,7 +2,7 @@
 <resources>
     <string name="about">About</string>
     <string name="about_version">Version %1$s · Made by Sqube</string>
-    <string name="about_map">Map © OpenStreetMap contributors, OpenFreeMap. Search by Photon. Roads by OSRM and FOSSGIS. Satellite © Esri.</string>
+    <string name="about_map">Map © OpenStreetMap contributors, OpenFreeMap. Search by Photon. Roads by OSRM and FOSSGIS.</string>
     <string name="about_fix">Report a map mistake</string>
     <string name="privacy">Privacy policy</string>
     <string name="licences">Open-source licences</string>

@@ -26,6 +26,7 @@ final class About {
         BottomSheetDialog sheet = sheet(page, R.layout.sheet_about);
         ((TextView) sheet.findViewById(R.id.about_version)).setText(page.getString(R.string.about_version, BuildConfig.VERSION_NAME));
         sheet.findViewById(R.id.about_supporter).setVisibility(Support.isSupporter(page) ? View.VISIBLE : View.GONE);
+        sheet.findViewById(R.id.about_support).setVisibility(Support.ON ? View.VISIBLE : View.GONE);
         sheet.findViewById(R.id.about_support).setOnClickListener(v -> {
             sheet.dismiss();
             new SupportSheet(page);
