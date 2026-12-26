@@ -83,6 +83,7 @@ Every push builds both apps and runs pretend journeys on a virtual Android phone
 
 - iPhone apps can't use the phone's built-in ringtones, so the iPhone app has its own four and can add music files.
 - On iPhone, a reminder at a time rings for about 30 to 90 seconds unless you open it, and one phone can watch 20 places at once.
+- On Android, reminders at places need **Google Location Accuracy** to be on (Settings > Location > Location services).
 - The Android map comes from OpenStreetMap, which volunteers make. A small road that is missing there is missing here; the satellite map helps.
 - Full sentences by voice are understood in English. In other languages you can speak a place name.
 - Don't rely on it alone when missing a stop would be serious.
