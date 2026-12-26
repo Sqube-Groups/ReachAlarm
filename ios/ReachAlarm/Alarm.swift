@@ -67,10 +67,13 @@ struct Alarm: Codable, Identifiable, Equatable {
 
     var monthDay: Int? { date.flatMap { Int($0.suffix(2)) } }
 
+    /// Whether a weekday is chosen; 0 is Monday.
+    func has(day i: Int) -> Bool { days & (1 << i) != 0 }
+
     private func falls(on day: Date) -> Bool {
         let c = calendar
         switch every {
-        case .weekly: return days >> ((c.component(.weekday, from: day) + 5) % 7) & 1 == 1
+        case .weekly: return has(day: (c.component(.weekday, from: day) + 5) % 7)
         case .monthly:
             guard let want = monthDay, let long = c.range(of: .day, in: .month, for: day)?.count else { return false }
             return c.component(.day, from: day) == min(want, long)

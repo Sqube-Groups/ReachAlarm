@@ -184,7 +184,7 @@ struct ReminderForm: View {
     private var weekdays: some View {
         HStack(spacing: 6) {
             ForEach(0..<7, id: \.self) { i in
-                let on = alarm.days >> i & 1 == 1
+                let on = alarm.has(day: i)
                 Button(Calendar.current.veryShortWeekdaySymbols[(i + 1) % 7]) { alarm.days ^= 1 << i }
                     .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 42)
                     .foregroundStyle(on ? Look.ink : .primary)

@@ -168,8 +168,14 @@ final class Tracker: NSObject, ObservableObject, CLLocationManagerDelegate, UNUs
         case .once: return pulses(3, day(first)).map { ($0, false) }
         case .daily: return pulses(3) { _ in }.map { ($0, true) }
         case .weekly:
-            let chosen = (0..<7).filter { a.days >> $0 & 1 == 1 }
-            return chosen.flatMap { d in pulses(chosen.count <= 3 ? 2 : 1) { $0.weekday = (d + 1) % 7 + 1 } }.map { ($0, true) }
+            let chosen: [Int] = (0..<7).filter { a.has(day: $0) }
+            let each = chosen.count <= 3 ? 2 : 1
+            var list: [(when: DateComponents, repeats: Bool)] = []
+            for d in chosen {
+                let weekday = (d + 1) % 7 + 1 // iPhone counts from Sunday = 1
+                for p in pulses(each, { $0.weekday = weekday }) { list.append((when: p, repeats: true)) }
+            }
+            return list
         case .monthly:
             guard let d = a.monthDay else { return nil }
             if d <= 28 { return pulses(3) { $0.day = d }.map { ($0, true) } }
@@ -398,7 +404,9 @@ enum Words {
             if a.days == Alarm.weekdays { return "Weekdays" }
             if a.days == Alarm.weekend { return "Weekends" }
             let names = Calendar.current.shortWeekdaySymbols // Sunday first
-            return (0..<7).filter { a.days >> $0 & 1 == 1 }.map { names[($0 + 1) % 7] }.joined(separator: ", ")
+            var list: [String] = []
+            for i in 0..<7 where a.has(day: i) { list.append(names[(i + 1) % 7]) }
+            return list.joined(separator: ", ")
         }
     }
 
