@@ -142,6 +142,7 @@ struct MapScreen: View {
                         .foregroundStyle(Look.board.opacity(0.28)).stroke(Color("AccentColor"), lineWidth: 2)
                 }
             }
+            .tint(.blue) // the dot that shows where you are
             .mapStyle(satellite ? .hybrid : .standard)
             .mapControls { MapCompass() }
             .onMapCameraChange(frequency: .continuous) { c in
@@ -157,7 +158,7 @@ struct MapScreen: View {
                 if !following { look() }
             }
             if !following {
-                Image(systemName: "mappin").font(.system(size: 44, weight: .bold)).foregroundStyle(Look.board, Look.ink)
+                Image(systemName: "mappin").font(.system(size: 44, weight: .bold)).foregroundStyle(Color("AccentColor"))
                     .shadow(radius: 2, y: 1)
                     .offset(y: moving ? -32 : -22).animation(.spring(duration: 0.25), value: moving)
                     .allowsHitTesting(false).accessibilityHidden(true)

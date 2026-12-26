@@ -50,6 +50,7 @@ struct HomeScreen: View {
     @State private var form: Form?
     @State private var trip: Trip?
     @State private var choosing = false
+    @State private var chosen: Alarm.Kind?
     @State private var settings = false
     @State private var handed: String? // a sentence typed on the map that belongs here
     @State private var deleting: Alarm?
@@ -69,10 +70,12 @@ struct HomeScreen: View {
             bar
         }
         .background(Color(.systemGroupedBackground))
-        .confirmationDialog("What do you need?", isPresented: $choosing, titleVisibility: .visible) {
-            Button("Ring at a time") { form = Form(alarm: blank(.time)) }
-            Button("Ring at a place") { form = Form(alarm: blank(.arrive)) }
-            Button("Wake me before my stop") { trip = Trip() }
+        .sheet(isPresented: $choosing, onDismiss: {
+            guard let k = chosen else { return }
+            chosen = nil
+            if k == .travel { trip = Trip() } else { form = Form(alarm: blank(k)) }
+        }) {
+            NewSheet { chosen = $0; choosing = false }
         }
         .sheet(item: $form) { f in ReminderForm(alarm: f.alarm, find: f.find) }
         .sheet(isPresented: $settings) { SettingsScreen() }
@@ -311,6 +314,38 @@ struct HomeScreen: View {
         } else {
             form = Form(alarm: a, find: v.place)
         }
+    }
+}
+
+struct NewSheet: View {
+    let choose: (Alarm.Kind) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("What do you need?").font(.title2.bold()).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+            row("alarm", "Ring at a time", "Once, daily, on chosen days or monthly", .time)
+            row("mappin.and.ellipse", "Ring at a place", "When you arrive or leave", .arrive)
+            row("tram.fill", "Wake me before my stop", "For a bus, train or car journey", .travel)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20).padding(.top, 28)
+        .presentationDetents([.height(340)]).presentationDragIndicator(.visible)
+    }
+
+    private func row(_ icon: String, _ title: String, _ detail: String, _ kind: Alarm.Kind) -> some View {
+        Button { choose(kind) } label: {
+            HStack(spacing: 16) {
+                Image(systemName: icon).font(.title3).frame(width: 48, height: 48)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 72).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("new-\(kind.rawValue)")
     }
 }
 

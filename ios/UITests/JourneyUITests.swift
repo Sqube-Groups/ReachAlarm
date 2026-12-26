@@ -37,7 +37,8 @@ final class JourneyUITests: XCTestCase {
         if !app.textFields["search"].exists {
             XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 20), "home is missing")
             app.buttons["add"].tap()
-            app.buttons["Wake me before my stop"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["new-travel"].waitForExistence(timeout: 10), "choices are missing")
+        app.buttons["new-travel"].tap()
         }
         let field = app.textFields["search"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -52,7 +53,8 @@ final class JourneyUITests: XCTestCase {
         sleep(2)
         shot("ios-empty")
         app.buttons["add"].tap()
-        app.buttons["Wake me before my stop"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["new-travel"].waitForExistence(timeout: 10), "choices are missing")
+        app.buttons["new-travel"].tap()
         sleep(6)
         shot("ios-travel")
         say("Ring 3 km before Cubbon Park")
