@@ -8,8 +8,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.PointF;
-import android.location.Address;
-import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.RingtoneManager;
@@ -106,7 +104,6 @@ public class MainActivity extends AppCompatActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newFixedThreadPool(2);
-    private Geocoder geocoder;
     private Support earlier;
 
     private MapView mapView;
@@ -162,7 +159,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(state);
         MapLibre.getInstance(this);
         setContentView(R.layout.activity_map);
-        geocoder = new Geocoder(this, Locale.getDefault());
         registerResults();
         SharedPreferences prefs = Place.prefs(this);
         lat = Double.parseDouble(prefs.getString("v_lat", "12.9716"));
@@ -867,7 +863,6 @@ public class MainActivity extends AppCompatActivity {
     // ---- Names and search ----------------------------------------------------------------------
 
     /** Address and road distance of the pin. */
-    @SuppressWarnings("deprecation") // the async variant needs API 33
     private void lookupPoint() {
         if (following() || overview) return;
         int request = ++addressRequest;
@@ -877,10 +872,10 @@ public class MainActivity extends AppCompatActivity {
         if (wantName || known.detail.isEmpty()) net.execute(() -> {
             String found = null, full = "";
             try {
-                List<Address> list = geocoder.getFromLocation(la, ln, 1);
-                if (list != null && !list.isEmpty()) {
-                    found = Search.shortName(list.get(0));
-                    if (list.get(0).getMaxAddressLineIndex() >= 0) full = list.get(0).getAddressLine(0);
+                String label = Photon.reverse(la, ln);
+                if (label != null) {
+                    found = label.split(", ", 2)[0];
+                    full = label;
                 }
             } catch (IOException | IllegalArgumentException e) {
                 Log.i("Map", "No address"); // offline: the point alone is fine
@@ -925,7 +920,7 @@ public class MainActivity extends AppCompatActivity {
             List<Place> found = new ArrayList<>();
             boolean failed = false;
             try {
-                found = Search.run(geocoder, q, la, ln);
+                found = Search.run(q, la, ln);
             } catch (IOException | IllegalArgumentException e) {
                 failed = true;
             }

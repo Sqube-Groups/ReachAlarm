@@ -1,7 +1,5 @@
 package com.sqube.reachalarm;
 
-import android.location.Address;
-import android.location.Geocoder;
 import android.net.Uri;
 
 import org.json.JSONArray;
@@ -30,7 +28,7 @@ final class Search {
 
     private Search() {}
 
-    static List<Place> run(Geocoder geocoder, String text, double lat, double lng) throws IOException {
+    static List<Place> run(String text, double lat, double lng) throws IOException {
         List<Place> out = new ArrayList<>();
         Place typed = Place.parse(text);
         if (typed != null) {
@@ -49,17 +47,7 @@ final class Search {
             if (text == null) return out;
         }
 
-        IOException failure = null;
-        try {
-            photon(text, lat, lng, out);
-        } catch (IOException e) {
-            failure = e;
-        }
-        try {
-            addresses(geocoder, text, out);
-        } catch (IOException e) {
-            if (failure != null) throw e; // both sources are down
-        }
+        photon(text, lat, lng, out);
         return out;
     }
 
@@ -85,17 +73,6 @@ final class Search {
             }
         } catch (JSONException e) {
             throw new IOException(e);
-        }
-    }
-
-    @SuppressWarnings("deprecation") // the async variant needs API 33
-    private static void addresses(Geocoder geocoder, String q, List<Place> out) throws IOException {
-        List<Address> list = geocoder.getFromLocationName(q, 3);
-        if (list == null) return;
-        for (Address a : list) {
-            String line = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : "";
-            String n = shortName(a);
-            add(out, new Place(n == null ? q : n, line, a.getLatitude(), a.getLongitude()));
         }
     }
 
@@ -142,19 +119,5 @@ final class Search {
         Uri u = Uri.parse(url);
         String q = u.isHierarchical() ? u.getQueryParameter("q") : null;
         return q == null || q.isEmpty() ? null : q;
-    }
-
-    static String shortName(Address a) {
-        String feature = a.getFeatureName();
-        boolean useful = feature != null && !feature.matches("[\\d\\s/\\-,.#]*") && !feature.contains("+");
-        String[] order = {useful ? feature : null, a.getThoroughfare(), a.getSubLocality(), a.getLocality(),
-                a.getSubAdminArea(), a.getAdminArea(), a.getCountryName()};
-        String first = null;
-        for (String s : order) {
-            if (s == null || s.isEmpty() || s.equalsIgnoreCase("Unnamed Road")) continue;
-            if (first == null) first = s;
-            else if (!s.equals(first)) return first + ", " + s;
-        }
-        return first;
     }
 }
