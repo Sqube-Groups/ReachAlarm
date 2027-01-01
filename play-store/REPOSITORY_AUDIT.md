@@ -39,7 +39,7 @@
 | OpenFreeMap | map tiles | map area, IP address |
 | Photon (komoot) | search | typed words, map position rounded to 2 decimals (about 1 km) |
 | routing.openstreetmap.de (FOSSGIS) | roads | start and end of the route |
-| Android geocoder | addresses | map point or typed address |
+| Photon over HTTPS | addresses | map point or typed address |
 | Google Play services | phone location | under the phone's own settings |
 
 ## Problems found and fixed

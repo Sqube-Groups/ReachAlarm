@@ -90,7 +90,7 @@ Every push builds both apps and runs pretend journeys on a virtual Android phone
 
 ## Services
 
-Android: OpenFreeMap and OpenStreetMap (map), Photon (search), routing.openstreetmap.de (road distance), Google Play services (location). iPhone: Apple Maps. The free servers are for light use; use your own before a large release.
+Android: OpenFreeMap and OpenStreetMap (map), Photon (search and address lookup), routing.openstreetmap.de (road distance), Google Play services (location). iPhone: Apple Maps. The free servers are for light use; use your own before a large release.
 
 Time zones on Android come from [LatLongToTimezone](https://github.com/drtimcooper/LatLongToTimezone) by Tim Cooper (MIT, see `shared/TimezoneMapper-LICENSE.md`).
 
